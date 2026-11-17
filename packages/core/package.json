@@ -1,0 +1,22 @@
+{
+  "name": "@former/core",
+  "version": "0.1.0",
+  "description": "Form behavior, simplified.",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "build/"
+  ],
+  "main": "./build/index.mjs",
+  "types": "./build/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.mts",
+      "import": "./build/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  }
+}
