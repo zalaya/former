@@ -4,9 +4,7 @@
   "description": "Form behavior, simplified.",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "build/"
-  ],
+  "files": ["build/"],
   "main": "build/index.mjs",
   "types": "build/index.d.mts",
   "exports": {
