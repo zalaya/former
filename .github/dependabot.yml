@@ -1,0 +1,21 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    commit-message:
+      prefix: ci
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: bun
+    directory: /
+    commit-message:
+      prefix: chore
+    schedule:
+      interval: weekly
+    groups:
+      development:
+        dependency-type: development

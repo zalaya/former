@@ -6,16 +6,24 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "bun run --filter './packages/*' build",
-    "typecheck": "bun run --filter './packages/*' typecheck",
-    "lint": "biome lint .",
+    "build": "bun run --filter \"@former/*\" build",
+    "typecheck": "tsc --noEmit && bun run --filter \"@former/*\" typecheck",
+    "lint": "biome lint . --fix",
+    "lint:check": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome ci . && bun run typecheck && bun run build"
+    "format:check": "biome format .",
+    "check": "biome ci . && bun run knip && bun run typecheck && bun run build && bun run test",
+    "knip": "knip",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@types/bun": "^1.4.4",
+    "knip": "^6.48.0",
     "tsdown": "^0.23.7",
-    "typescript": "^7.0.2"
-  }
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "packageManager": "bun@1.4.5"
 }
