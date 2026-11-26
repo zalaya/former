@@ -8,7 +8,7 @@ This file describes the intended product and its working rules. Read the code to
 
 ## Architecture
 
-The engine lives in `packages/engine` and is published as `former`. Former has an installable engine and optional integrations. Users install only the parts their projects need.
+The engine lives in `packages/engine` and has package name `@former/engine`. Former has an installable engine and optional integrations. Users install only the parts their projects need.
 
 - **Engine**: Manages form values, state, behavior, constraints, validation, and submission.
 - **Framework integrations**: Connect the engine to a framework's reactivity and lifecycle.
@@ -43,7 +43,7 @@ Keep the engine independent of UI components and specific validation providers. 
 
 The engine groups source files by responsibility. `fields/` contains field types and runtime checks. `definition/` contains definition creation, snapshots, initial values, and type inference. `form/` composes the public instance. `state/` manages values and state. `subscriptions/` manages listeners. `index.ts` defines the package exports.
 
-Keep types beside their owning code. Keep advanced inference in `definition/inference.ts`. Prefer named types for meaningful concepts, and avoid generic helpers or new files that only add navigation.
+Keep types beside their owning code in the folder's `types.ts` file. Do not declare type aliases or interfaces inside implementation files. Keep definition inference in `definition/types.ts`. Do not create separate `*.types.ts` files. Prefer named types for meaningful concepts, and avoid generic helpers or new files that only add navigation.
 
 ## Data model
 
@@ -51,7 +51,21 @@ Fields hold strings, finite numbers, or booleans. A control describes how a valu
 
 Without `allowedValues`, a field's initial value infers an editable primitive type. With `allowedValues`, its items define the accepted union and must include the initial value. Built-in controls also restrict the types of allowed values. Custom controls use the initial value type when no allowed values are declared.
 
-Instances copy and freeze their definitions. Value updates are checked before changing state; invalid batch updates leave all values unchanged. State snapshots keep the same reference until values change. Subscribers run after a change is committed. Nested updates queue their notifications so every listener receives snapshots in order. All subscribers are notified even if one throws, then failures are reported together through `AggregateError`.
+Instances copy and freeze their definitions. Value updates are checked before changing state; invalid batch updates leave all values unchanged. State snapshots keep the same reference until values or validation state change. Subscribers run after a change is committed. Nested updates queue their notifications so every listener receives snapshots in order. All subscribers are notified even if one throws, then failures are reported together through `AggregateError`.
+
+## Validation
+
+Pass a Standard Schema v1 schema or a custom validation function through `defineForm({ fields, validation })`. Providers are optional; the engine imports only the Standard Schema types. Zod, Valibot, ArkType, Yup, and Joi work through the same contract, with no provider-specific adapter.
+
+A custom function receives readonly input values and returns `{ value }` or `{ issues }`, synchronously or asynchronously. Schema input must accept the form values. Successful validation returns the provider's inferred output type, which may differ from the editable input. Inference is limited by the types each provider exposes.
+
+Call `await form.validate()` to receive a discriminated result with status `valid`, `invalid`, or `stale`. Valid results include `value`; invalid results include `issues`. Validation never writes transformed output back into fields.
+
+Read `form.getState().validation` for status, `fieldErrors`, and `formErrors`. Status starts at `idle` and becomes `validating`, then `valid` or `invalid`. Paths are grouped by their first segment when it names a field; missing or unknown paths become form errors. Multiple messages are preserved.
+
+Changed values and reset clear validation state and invalidate pending results. Starting another validation also invalidates the previous run. Stale results never update state. Providers are not cancelled and may continue running. Unchanged value updates preserve validation state.
+
+Provider exceptions reject `validate()` and restore idle state for the current run; they are not converted into user validation errors. Stale provider exceptions return a stale result. Validation is manual; it does not run on change or blur.
 
 ## Documentation
 

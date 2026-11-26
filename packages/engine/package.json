@@ -15,5 +15,8 @@
   "scripts": {
     "build": "bun --bun run tsdown --config-loader native",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0"
   }
 }

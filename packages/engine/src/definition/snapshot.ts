@@ -11,12 +11,12 @@ function copyField(field: FieldDefinition): FieldDefinition {
   }) as FieldDefinition
 }
 
-export function copyDefinition<Fields extends FieldsDefinition>(
-  definition: FormDefinition<Fields>
-): FormDefinition<Fields> {
+export function copyDefinition<Fields extends FieldsDefinition, Output>(
+  definition: FormDefinition<Fields, Output>
+): FormDefinition<Fields, Output> {
   const fields = Object.fromEntries(
     Object.entries(definition.fields).map(([name, field]) => [name, copyField(field)])
   ) as Fields
 
-  return Object.freeze({ fields: Object.freeze(fields) })
+  return Object.freeze({ ...definition, fields: Object.freeze(fields) })
 }

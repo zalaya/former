@@ -1,4 +1,4 @@
-import type { FormValues } from '@/definition/inference'
+import type { FormValues } from '@/definition/types'
 import type { FieldsDefinition } from '@/fields/types'
 
 export function getInitialValues<Fields extends FieldsDefinition>(
