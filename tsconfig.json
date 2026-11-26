@@ -14,5 +14,5 @@
     "target": "es2022",
     "verbatimModuleSyntax": true
   },
-  "include": ["vitest.config.ts"]
+  "include": ["**/tsdown.config.ts"]
 }

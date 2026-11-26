@@ -4,8 +4,7 @@
     ".": {},
     "packages/*": {
       "project": [
-        "src/**/*.{ts,tsx}",
-        "tests/**/*.{ts,tsx}"
+        "src/**/*.{ts,tsx}"
       ]
     }
   }

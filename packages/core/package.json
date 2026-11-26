@@ -14,9 +14,7 @@
     }
   },
   "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "build": "bun --bun run tsdown --config-loader native",
+    "typecheck": "tsc --noEmit"
   }
 }
