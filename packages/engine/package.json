@@ -1,7 +1,6 @@
 {
-  "name": "@former/core",
+  "name": "@former/engine",
   "version": "0.1.0",
-  "description": "Form behavior, simplified.",
   "type": "module",
   "sideEffects": false,
   "files": ["build/"],

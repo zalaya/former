@@ -8,7 +8,7 @@ This file describes the intended product and its working rules. Read the code to
 
 ## Architecture
 
-Former has an installable engine and optional integrations. Users install only the parts their projects need.
+The engine lives in `packages/engine` and is published as `former`. Former has an installable engine and optional integrations. Users install only the parts their projects need.
 
 - **Engine**: Manages form values, state, behavior, constraints, validation, and submission.
 - **Framework integrations**: Connect the engine to a framework's reactivity and lifecycle.
@@ -18,6 +18,18 @@ Former has an installable engine and optional integrations. Users install only t
 
 Keep the engine independent of UI components and specific validation providers. Integrations connect those tools to the engine without making them required dependencies.
 
+## Code style
+
+- Separate logical blocks with blank lines when their responsibilities change, such as setup, checks, updates, and notifications.
+- Keep related statements together. Avoid both dense code and a blank line after every statement.
+- Prefer small functions with clear names and one responsibility. Extract helpers when they simplify the caller or are reused; avoid unnecessary layers and tiny wrappers.
+- Keep state management, subscriptions, and public API composition separate.
+- Prefer straightforward control flow and early returns. Avoid nested ternaries and dense expressions when named types or intermediate values read better.
+- Add error handling only for a concrete failure that the function should handle. Validate at meaningful boundaries and avoid repeated checks inside trusted code.
+- Catch errors only when recovery, useful context, or a defined API contract requires it. Do not silently swallow failures or add fallback behavior without a clear need.
+- Preserve behavior when improving readability unless the user requests a behavior change.
+- Do not add code comments; express intent through names and structure.
+
 ## API principles
 
 - Make common forms quick to define with sensible defaults.
@@ -26,6 +38,20 @@ Keep the engine independent of UI components and specific validation providers. 
 - Allow custom behavior, components, and validation.
 - Keep responsibilities clear between the engine and its integrations.
 - Do not infer public API names or syntax from this description. Agree on concrete contracts with the user.
+
+## Source layout
+
+The engine groups source files by responsibility. `fields/` contains field types and runtime checks. `definition/` contains definition creation, snapshots, initial values, and type inference. `form/` composes the public instance. `state/` manages values and state. `subscriptions/` manages listeners. `index.ts` defines the package exports.
+
+Keep types beside their owning code. Keep advanced inference in `definition/inference.ts`. Prefer named types for meaningful concepts, and avoid generic helpers or new files that only add navigation.
+
+## Data model
+
+Fields hold strings, finite numbers, or booleans. A control describes how a value is edited; it does not define validation rules. The `ControlValues` interface maps control names to value types and supports TypeScript declaration merging for custom controls.
+
+Without `allowedValues`, a field's initial value infers an editable primitive type. With `allowedValues`, its items define the accepted union and must include the initial value. Built-in controls also restrict the types of allowed values. Custom controls use the initial value type when no allowed values are declared.
+
+Instances copy and freeze their definitions. Value updates are checked before changing state; invalid batch updates leave all values unchanged. State snapshots keep the same reference until values change. Subscribers run after a change is committed. Nested updates queue their notifications so every listener receives snapshots in order. All subscribers are notified even if one throws, then failures are reported together through `AggregateError`.
 
 ## Documentation
 
@@ -39,6 +65,8 @@ Keep the engine independent of UI components and specific validation providers. 
 - Update this file when the product direction or working rules change.
 
 ## Tooling
+
+Use `@/` for internal imports from each package's `src` directory.
 
 Use Bun workspaces and tsdown for ESM builds and TypeScript declarations. Preserve the explicit Bun runtime and native config loader unless a verified change requires otherwise.
 
