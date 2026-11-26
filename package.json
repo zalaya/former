@@ -12,7 +12,8 @@
     "format:check": "biome check .",
     "check": "biome ci . && bun run knip && bun run typecheck && bun run build",
     "knip": "knip",
-    "update": "bunx npm-check-updates -u && bun install"
+    "update:dependencies": "bunx npm-check-updates -u && bun install",
+    "update:skills": "bunx skills update -p -y"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
