@@ -2,19 +2,21 @@
   "$schema": "https://unpkg.com/knip/schema.json",
   "workspaces": {
     ".": {},
-    "packages/engine": {
+    "packages/**": {
       "entry": ["tests/**/*.test.ts"],
-      "project": [
-        "src/**/*.{ts,tsx}",
-        "tests/**/*.{ts,tsx}"
-      ]
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     },
-    "packages/adapters/*": {
+    "packages/adapters/vue": {
       "entry": ["tests/**/*.test.ts"],
-      "project": [
-        "src/**/*.{ts,tsx}",
-        "tests/**/*.{ts,tsx}"
-      ]
+      "project": ["src/**/*.{ts,tsx,vue}", "tests/**/*.{ts,tsx}"]
+    },
+    "examples/*": {
+      "entry": ["src/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "examples/vue": {
+      "entry": ["src/**/*.{ts,tsx,vue}"],
+      "project": ["src/**/*.{ts,tsx,vue}"]
     }
   }
 }

@@ -1,0 +1,21 @@
+{
+  "name": "@former/example-vue",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --filter @former/engine build && bun run --filter @former/vue-adapter build && vite",
+    "build": "bun run --filter @former/engine build && bun run --filter @former/vue-adapter build && vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@former/engine": "workspace:*",
+    "@former/vue-adapter": "workspace:*",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.3",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0",
+    "vue-tsc": "^3.1.8"
+  }
+}

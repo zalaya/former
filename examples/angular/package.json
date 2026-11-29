@@ -1,0 +1,22 @@
+{
+  "name": "@former/example-angular",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --filter @former/engine build && bun run --filter @former/angular-adapter build && ng serve",
+    "build": "bun run --filter @former/engine build && bun run --filter @former/angular-adapter build && ng build",
+    "typecheck": "ng build"
+  },
+  "dependencies": {
+    "@angular/core": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@former/angular-adapter": "workspace:*",
+    "@former/engine": "workspace:*",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "typescript": "^6.0.3"
+  }
+}
