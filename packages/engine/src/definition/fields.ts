@@ -1,4 +1,4 @@
-import type { FieldDefinition } from '@/fields/types'
+import type { FieldDefinition } from '@/definition/definition'
 
 const controlTypes: Readonly<Record<string, readonly string[]>> = {
   text: ['string'],
@@ -9,14 +9,14 @@ const controlTypes: Readonly<Record<string, readonly string[]>> = {
   select: ['string', 'number']
 }
 
+function getControlTypes(control: string | undefined): readonly string[] | undefined {
+  if (control === undefined || !Object.hasOwn(controlTypes, control)) return undefined
+  return controlTypes[control]
+}
+
 function assertPrimitive(value: unknown): void {
-  if (
-    typeof value !== 'string' &&
-    typeof value !== 'boolean' &&
-    !(typeof value === 'number' && Number.isFinite(value))
-  ) {
-    throw new TypeError('Field values must be strings, finite numbers, or booleans')
-  }
+  if (typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)) return
+  throw new TypeError('Field values must be strings, finite numbers, or booleans')
 }
 
 export function assertValue(field: FieldDefinition, value: unknown): void {
@@ -33,13 +33,10 @@ export function assertValue(field: FieldDefinition, value: unknown): void {
 
 export function assertFieldDefinition(field: FieldDefinition): void {
   assertPrimitive(field.initialValue)
+  const controlTypesForField = getControlTypes(field.control)
 
-  if (field.control && Object.hasOwn(controlTypes, field.control)) {
-    const types = controlTypes[field.control]
-
-    if (!types?.includes(typeof field.initialValue)) {
-      throw new TypeError('Control does not support the initial value type')
-    }
+  if (controlTypesForField && !controlTypesForField.includes(typeof field.initialValue)) {
+    throw new TypeError('Control does not support the initial value type')
   }
 
   if (field.allowedValues) {
@@ -50,12 +47,7 @@ export function assertFieldDefinition(field: FieldDefinition): void {
     for (const value of field.allowedValues) {
       assertPrimitive(value)
 
-      const types =
-        field.control && Object.hasOwn(controlTypes, field.control)
-          ? controlTypes[field.control]
-          : undefined
-
-      if (types && !types.includes(typeof value)) {
+      if (controlTypesForField && !controlTypesForField.includes(typeof value)) {
         throw new TypeError('Control does not support an allowed value type')
       }
     }

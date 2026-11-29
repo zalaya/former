@@ -1,7 +1,10 @@
-import type { FormDefinition, FormValues } from '@/definition/types'
-import type { FieldsDefinition } from '@/fields/types'
-import type { FormState } from '@/state/types'
+import type { FieldsDefinition, FormDefinition, FormValues } from '@/definition/definition'
 import type { ValidationOutcome, ValidationState } from '@/validation/types'
+
+export interface FormState<Values> {
+  readonly values: Readonly<Values>
+  readonly dirty: boolean
+}
 
 export type FieldUpdate<Fields extends FieldsDefinition> = {
   [Name in keyof Fields]: [name: Name, value: FormValues<Fields>[Name]]

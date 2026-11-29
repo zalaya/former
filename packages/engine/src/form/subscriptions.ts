@@ -5,7 +5,6 @@ export function createSubscriptions<Value>() {
 
   function subscribe(listener: (value: Value) => void): () => void {
     listeners.add(listener)
-
     return () => {
       listeners.delete(listener)
     }

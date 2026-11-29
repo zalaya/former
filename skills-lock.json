@@ -10,10 +10,10 @@
     },
     "tsdown": {
       "source": "rolldown/tsdown",
-      "commit": "66b91d2a515669ccb2e7f8de59ee2c3b678b4e4e",
+      "commit": "1a93eadfa26388a6be7f7bd1a5d0f87a03eccb58",
       "sourceType": "github",
       "skillPath": "skills/tsdown/SKILL.md",
-      "computedHash": "3b45a186097cf2bb9fa4ea6b4ae7dbc62951f210fdc0f977f295e54e428de7c9"
+      "computedHash": "8b3e83ebcdf1a162cd15424c17999b38f8061302eac75bc8d38f66473258f7b6"
     }
   }
 }

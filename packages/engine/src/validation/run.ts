@@ -1,12 +1,33 @@
 import { groupIssues } from '@/validation/errors'
-import { resolveValidation } from '@/validation/resolve'
-import { emptyState } from '@/validation/state'
 import type {
   ValidationOutcome,
   ValidationResult,
   ValidationState,
   Validator
 } from '@/validation/types'
+
+function emptyState<Values>(
+  status: ValidationState<Values>['status'] = 'idle'
+): ValidationState<Values> {
+  return Object.freeze({
+    status,
+    fieldErrors: Object.freeze({}),
+    formErrors: Object.freeze([])
+  })
+}
+
+function resolveValidation<Values extends object, Output>(
+  validator: Validator<Values, Output> | undefined,
+  values: Values
+): ValidationResult<Output> | Promise<ValidationResult<Output>> {
+  if (!validator) return { value: values as unknown as Output }
+
+  const input = Object.freeze(values)
+
+  if ('~standard' in validator) return validator['~standard'].validate(input)
+
+  return validator(input)
+}
 
 export function createValidation<Values extends object, Output>(
   validator: Validator<Values, Output> | undefined,
@@ -28,26 +49,49 @@ export function createValidation<Values extends object, Output>(
     return true
   }
 
+  function notifyAfterFailure(validationError: unknown): never {
+    try {
+      notify()
+    } catch (notificationError) {
+      throw new AggregateError(
+        [validationError, notificationError],
+        'Validation and subscriber failures'
+      )
+    }
+
+    throw validationError
+  }
+
+  function restoreIdleAfterFailure(validationError: unknown): never {
+    state = emptyState<Values>()
+    notifyAfterFailure(validationError)
+  }
+
   async function validate(values: Values): Promise<ValidationOutcome<Output>> {
     const current = ++revision
     state = Object.freeze({ ...state, status: 'validating' })
 
+    try {
+      notify()
+    } catch (error) {
+      if (current !== revision) throw error
+
+      restoreIdleAfterFailure(error)
+    }
+
     let result: ValidationResult<Output>
 
     try {
-      notify()
       result = await resolveValidation(validator, values)
-    } catch (error) {
+    } catch (validationError) {
       if (current !== revision) return { status: 'stale' }
 
-      state = emptyState<Values>()
-      notify()
-      throw error
+      restoreIdleAfterFailure(validationError)
     }
 
     if (current !== revision) return { status: 'stale' }
 
-    if (result.issues) {
+    if (result.issues !== undefined) {
       state = Object.freeze({ status: 'invalid', ...groupIssues(values, result.issues) })
       notify()
 
@@ -56,7 +100,7 @@ export function createValidation<Values extends object, Output>(
       return { status: 'invalid', issues: result.issues }
     }
 
-    state = Object.freeze({ ...emptyState<Values>(), status: 'valid' })
+    state = emptyState<Values>('valid')
     notify()
 
     if (current !== revision) return { status: 'stale' }

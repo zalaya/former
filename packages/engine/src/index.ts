@@ -1,14 +1,14 @@
-export { defineForm } from '@/definition/define-form'
-export type { FormDefinition, FormValues } from '@/definition/types'
 export type {
   ControlValues,
   FieldDefinition,
   FieldsDefinition,
-  FieldValue
-} from '@/fields/types'
-export { createForm } from '@/form/create-form'
-export type { FieldUpdate, FormInstance } from '@/form/types'
-export type { FormState } from '@/state/types'
+  FieldValue,
+  FormDefinition,
+  FormValues
+} from '@/definition/definition'
+export { defineForm } from '@/definition/definition'
+export { createForm } from '@/form/instance'
+export type { FieldUpdate, FormInstance, FormState } from '@/form/types'
 export type {
   ValidationErrors,
   ValidationFunction,

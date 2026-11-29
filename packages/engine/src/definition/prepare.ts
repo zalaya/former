@@ -1,0 +1,53 @@
+import type {
+  FieldDefinition,
+  FieldsDefinition,
+  FormDefinition,
+  FormValues
+} from '@/definition/definition'
+import { assertFieldDefinition } from '@/definition/fields'
+import type { Validator } from '@/validation/types'
+
+function copyField(field: FieldDefinition): FieldDefinition {
+  assertFieldDefinition(field)
+
+  return Object.freeze({
+    ...field,
+    ...(field.allowedValues && { allowedValues: Object.freeze([...field.allowedValues]) })
+  }) as FieldDefinition
+}
+
+function copyValidator<Values extends object, Output>(
+  validator: Validator<Values, Output>
+): Validator<Values, Output> {
+  if (typeof validator === 'function') return validator
+
+  const standard = validator['~standard']
+
+  return Object.freeze({
+    ...validator,
+    '~standard': Object.freeze({
+      ...standard,
+      validate: standard.validate.bind(standard)
+    })
+  }) as Validator<Values, Output>
+}
+
+export function prepareDefinition<Fields extends FieldsDefinition, Output>(
+  definition: FormDefinition<Fields, Output>
+): { definition: FormDefinition<Fields, Output>; initialValues: FormValues<Fields> } {
+  const fields = Object.fromEntries(
+    Object.entries(definition.fields).map(([name, field]) => [name, copyField(field)])
+  ) as Fields
+
+  const snapshot = Object.freeze({
+    ...definition,
+    fields: Object.freeze(fields),
+    ...(definition.validation && { validation: copyValidator(definition.validation) })
+  })
+
+  const initialValues = Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [name, field.initialValue])
+  ) as FormValues<Fields>
+
+  return { definition: snapshot, initialValues }
+}

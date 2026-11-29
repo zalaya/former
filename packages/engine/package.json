@@ -14,6 +14,7 @@
   },
   "scripts": {
     "build": "bun --bun run tsdown --config-loader native",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

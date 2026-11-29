@@ -41,9 +41,9 @@ Keep the engine independent of UI components and specific validation providers. 
 
 ## Source layout
 
-The engine groups source files by responsibility. `fields/` contains field types and runtime checks. `definition/` contains definition creation, snapshots, initial values, and type inference. `form/` composes the public instance. `state/` manages values and state. `subscriptions/` manages listeners. `index.ts` defines the package exports.
+The engine uses three source folders. `definition/definition.ts` owns field and form types, inference, and `defineForm`; `definition/fields.ts` validates field definitions and updates; `definition/prepare.ts` prepares immutable definitions and initial values. `form/` contains the instance, state store, and subscriptions. `validation/run.ts` manages validation runs and state; `validation/errors.ts` maps issues; `validation/types.ts` defines the validation contract. `index.ts` defines package exports.
 
-Keep types beside their owning code in the folder's `types.ts` file. Do not declare type aliases or interfaces inside implementation files. Keep definition inference in `definition/types.ts`. Do not create separate `*.types.ts` files. Prefer named types for meaningful concepts, and avoid generic helpers or new files that only add navigation.
+Keep types beside their owning code. Keep definition inference and `defineForm` together in `definition/definition.ts`, and form and validation contracts in their `types.ts` files. Do not create separate `*.types.ts` files. Prefer named types for meaningful concepts, and avoid generic helpers or new files that only add navigation.
 
 ## Data model
 
@@ -67,6 +67,8 @@ Changed values and reset clear validation state and invalidate pending results. 
 
 Provider exceptions reject `validate()` and restore idle state for the current run; they are not converted into user validation errors. Stale provider exceptions return a stale result. Validation is manual; it does not run on change or blur.
 
+Subscriber exceptions reject the operation that notifies them and are reported after all subscribers run. A failure while notifying the initial `validating` state prevents the provider from running and restores `idle`; a failure while notifying a committed `valid` or `invalid` result does not roll back that result.
+
 ## Documentation
 
 - Write repository documentation, code comments, and examples in English.
@@ -84,6 +86,8 @@ Use `@/` for internal imports from each package's `src` directory.
 
 Use Bun workspaces and tsdown for ESM builds and TypeScript declarations. Preserve the explicit Bun runtime and native config loader unless a verified change requires otherwise.
 
-For implementation or build changes, run the relevant checks with `bun run typecheck`, `bun run knip`, and `bun run build`. Use `bun run check` for the full configured check. Do not reintroduce test infrastructure unless requested.
+Use Vitest for engine behavior tests. Prefer deterministic tests of public contracts and edge cases, including concurrency, re-entrancy, failure handling, atomic updates, and snapshot identity. Avoid tests that depend on private implementation details.
+
+For implementation or build changes, run the relevant checks with `bun run typecheck`, `bun run knip`, and `bun run build`. Use `bun run check` for the full configured check.
 
 Only add official skills published by the maintainers of the relevant tool, when a project task needs them. Do not create custom skills for this project.
