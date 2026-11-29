@@ -2,10 +2,10 @@
   "name": "former-workspace",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": ["packages/**"],
   "scripts": {
-    "build": "bun run --filter \"*\" build",
-    "test": "bun run --filter @former/engine test",
+    "build": "bun run --filter @former/engine build && bun run --filter @former/react-adapter build && bun run --filter @former/vue-adapter build && bun run --filter @former/angular-adapter build",
+    "test": "bun run --filter '*' test",
     "typecheck": "tsc --noEmit && bun run --filter \"*\" typecheck",
     "lint": "biome lint --fix .",
     "lint:check": "biome lint .",
@@ -17,9 +17,9 @@
     "update:skills": "bunx skills update -p -y"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@types/bun": "^1.4.5",
-    "knip": "^6.48.0",
+    "knip": "^6.49.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

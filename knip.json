@@ -2,9 +2,18 @@
   "$schema": "https://unpkg.com/knip/schema.json",
   "workspaces": {
     ".": {},
-    "packages/*": {
+    "packages/engine": {
+      "entry": ["tests/**/*.test.ts"],
       "project": [
-        "src/**/*.{ts,tsx}"
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}"
+      ]
+    },
+    "packages/adapters/*": {
+      "entry": ["tests/**/*.test.ts"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}"
       ]
     }
   }

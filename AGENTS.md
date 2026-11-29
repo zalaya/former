@@ -11,12 +11,14 @@ This file describes the intended product and its working rules. Read the code to
 The engine lives in `packages/engine` and has package name `@former/engine`. Former has an installable engine and optional integrations. Users install only the parts their projects need.
 
 - **Engine**: Manages form values, state, behavior, constraints, validation, and submission.
-- **Framework integrations**: Connect the engine to a framework's reactivity and lifecycle.
+- **Framework integrations**: Connect the engine to a framework's reactivity and lifecycle. `packages/adapters/react`, `packages/adapters/vue`, and `packages/adapters/angular` provide optional framework packages.
 - **UI integrations**: Render form definitions with customizable components, including shadcn or a user's own components.
 - **Validation integrations**: Connect validation providers without requiring a specific provider.
 - **CLI**: Asks what a project needs and helps install and configure the selected packages.
 
 Keep the engine independent of UI components and specific validation providers. Integrations connect those tools to the engine without making them required dependencies.
+
+The React adapter's `useForm(definition)` creates one engine instance per mounted hook. The Vue adapter's `useForm(definition)` owns its subscription for the active effect scope. The Angular adapter's `injectForm(definition)` owns its subscription for the active injection context. Each adapter returns engine methods with a framework-reactive `state` snapshot.
 
 ## Code style
 
@@ -86,7 +88,7 @@ Use `@/` for internal imports from each package's `src` directory.
 
 Use Bun workspaces and tsdown for ESM builds and TypeScript declarations. Preserve the explicit Bun runtime and native config loader unless a verified change requires otherwise.
 
-Use Vitest for engine behavior tests. Prefer deterministic tests of public contracts and edge cases, including concurrency, re-entrancy, failure handling, atomic updates, and snapshot identity. Avoid tests that depend on private implementation details.
+Use Vitest for package behavior tests. Prefer deterministic tests of public contracts and edge cases, including concurrency, re-entrancy, failure handling, lifecycle behavior, atomic updates, and snapshot identity. Avoid tests that depend on private implementation details.
 
 For implementation or build changes, run the relevant checks with `bun run typecheck`, `bun run knip`, and `bun run build`. Use `bun run check` for the full configured check.
 

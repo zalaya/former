@@ -1,0 +1,29 @@
+{
+  "name": "@former/angular-adapter",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["build/"],
+  "main": "build/index.mjs",
+  "types": "build/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.mts",
+      "import": "./build/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "bun --bun run tsdown --config-loader native",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@former/engine": "workspace:*"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=17.0.0"
+  },
+  "devDependencies": {
+    "@angular/core": "^22.3.0"
+  }
+}

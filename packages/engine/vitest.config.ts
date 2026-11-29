@@ -1,14 +1,14 @@
 import { resolve } from 'node:path'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, mergeConfig } from 'vitest/config'
+import sharedConfig from '../../vitest.config.ts'
 
-export default defineConfig({
-  root: resolve(process.cwd()),
-  resolve: {
-    alias: {
-      '@': resolve(process.cwd(), 'src')
+export default mergeConfig(
+  sharedConfig,
+  defineConfig({
+    root: resolve(import.meta.dirname),
+    test: {
+      include: ['tests/**/*.test.ts'],
+      environment: 'node'
     }
-  },
-  test: {
-    include: ['tests/**/*.test.ts']
-  }
-})
+  })
+)
