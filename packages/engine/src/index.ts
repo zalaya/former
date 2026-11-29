@@ -8,7 +8,15 @@ export type {
 } from '@/definition/definition'
 export { defineForm } from '@/definition/definition'
 export { createForm } from '@/form/instance'
-export type { FieldUpdate, FormInstance, FormSnapshot, FormState } from '@/form/types'
+export type {
+  FieldUpdate,
+  FormInstance,
+  FormSnapshot,
+  FormState,
+  SubmissionOutcome,
+  SubmissionState,
+  SubmitHandler
+} from '@/form/types'
 export type {
   ValidationErrors,
   ValidationFunction,

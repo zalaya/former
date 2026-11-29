@@ -1,27 +1,15 @@
-import { defineForm } from '@former/engine'
-import { useForm } from '@former/react-adapter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-
-const definition = defineForm({
-  fields: {
-    name: { initialValue: '' }
-  }
-})
+import { EasyForm } from '@/easy-form'
+import { HardForm } from '@/hard-form'
+import { MediumForm } from '@/medium-form'
 
 function App() {
-  const form = useForm(definition)
-
   return (
     <main>
-      <label>
-        Name
-        <input
-          value={form.state.values.name}
-          onChange={(event) => form.setValue('name', event.currentTarget.value)}
-        />
-      </label>
-      <p>Hello, {form.state.values.name || 'stranger'}!</p>
+      <EasyForm />
+      <MediumForm />
+      <HardForm />
     </main>
   )
 }

@@ -1,32 +1,21 @@
 import { Component } from '@angular/core'
 import { bootstrapApplication } from '@angular/platform-browser'
-import { injectForm } from '@former/angular-adapter'
-import { defineForm } from '@former/engine'
+import { EasyForm } from '@/easy-form'
+import { HardForm } from '@/hard-form'
+import { MediumForm } from '@/medium-form'
 
 @Component({
   selector: 'former-app',
   standalone: true,
+  imports: [EasyForm, MediumForm, HardForm],
   template: `
     <main>
-      <label>
-        Name
-        <input
-          [value]="form.state().values.name"
-          (input)="form.setValue('name', $any($event.target).value)"
-        />
-      </label>
-      <p>Hello, {{ form.state().values.name || 'stranger' }}!</p>
+      <easy-form />
+      <medium-form />
+      <hard-form />
     </main>
   `
 })
-class App {
-  readonly form = injectForm(
-    defineForm({
-      fields: {
-        name: { initialValue: '' }
-      }
-    })
-  )
-}
+class App {}
 
 bootstrapApplication(App)

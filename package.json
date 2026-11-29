@@ -6,7 +6,9 @@
   "scripts": {
     "build": "bun run --filter @former/engine build && bun run --filter @former/react-adapter build && bun run --filter @former/vue-adapter build && bun run --filter @former/angular-adapter build",
     "test": "bun run --filter '@former/*' test",
-    "typecheck": "tsc --noEmit && bun run --filter \"*\" typecheck",
+    "typecheck": "bun run build && bun run typecheck:packages",
+    "typecheck:packages": "tsc --noEmit && bun run --filter \"*\" typecheck",
+    "clean": "bunx rimraf node_modules \"packages/**/node_modules\" \"examples/**/node_modules\" \"packages/**/build\" \"examples/**/build\" \"examples/**/dist\" \"examples/**/.angular\" \"examples/**/out-tsc\"",
     "example:react": "bun run --filter @former/example-react dev",
     "example:vue": "bun run --filter @former/example-vue dev",
     "example:angular": "bun run --filter @former/example-angular dev",
@@ -14,7 +16,7 @@
     "lint:check": "biome lint .",
     "format": "biome check --write .",
     "format:check": "biome check .",
-    "check": "biome ci . && bun run knip && bun run typecheck && bun run test && bun run build",
+    "check": "biome ci . && bun run knip && bun run build && bun run typecheck:packages && bun run test",
     "knip": "knip",
     "update:dependencies": "bunx npm-check-updates -u && bun install",
     "update:skills": "bunx skills update -p -y"
