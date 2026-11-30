@@ -1,6 +1,7 @@
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { effectScope } from 'vue'
-import { useForm } from '@/index'
+import { defineComponent, effectScope, h } from 'vue'
+import { Field, useForm } from '@/index'
 
 describe('useForm', () => {
   it('keeps a shallow readonly snapshot synchronized with the engine', () => {
@@ -34,5 +35,68 @@ describe('useForm', () => {
     expect(() => useForm({ fields: { name: { initialValue: 'Ada' } } })).toThrow(
       'useForm must be called inside an active Vue effect scope'
     )
+  })
+
+  it('binds an accessible controlled component and displays validation feedback', async () => {
+    const scope = effectScope()
+    const form = scope.run(() =>
+      useForm({
+        fields: {
+          email: { initialValue: '', label: 'Email', description: 'Used for sign in' }
+        },
+        validateOnBlur: true,
+        validation: (values) =>
+          values.email.includes('@')
+            ? { value: values }
+            : { issues: [{ message: 'Enter a valid email', path: [{ key: 'email' }] }] }
+      })
+    )
+    if (!form) throw new Error('Expected an active Vue effect scope')
+    const StyledInput = defineComponent({
+      props: { modelValue: { type: String, required: true } },
+      emits: ['update:modelValue'],
+      setup(props, { attrs, emit }) {
+        return () =>
+          h('input', {
+            ...attrs,
+            value: props.modelValue,
+            onInput(event: unknown) {
+              const target = (event as { target?: { value?: string } }).target
+              emit('update:modelValue', target?.value ?? '')
+            }
+          })
+      }
+    })
+    const wrapper = mount(Field, {
+      props: { form, name: 'email' },
+      slots: {
+        default: ({ field, state, inputProps, labelProps, descriptionProps, error, errorProps }) =>
+          h('div', [
+            h('label', labelProps, 'Email'),
+            h(StyledInput, {
+              modelValue: state.value,
+              id: inputProps.value.id,
+              name: inputProps.value.name,
+              'aria-invalid': inputProps.value['aria-invalid'],
+              'aria-describedby': inputProps.value['aria-describedby'],
+              onBlur: inputProps.value.onBlur,
+              'onUpdate:modelValue': (value: string) => field.setValue(value)
+            }),
+            descriptionProps && h('span', descriptionProps, 'Used for sign in'),
+            error.value && h('span', errorProps, error.value)
+          ])
+      }
+    })
+
+    const input = wrapper.get('input')
+    expect(input.attributes('aria-describedby')).toContain('description')
+    await input.setValue('not-an-email')
+    expect(form.getValue('email')).toBe('not-an-email')
+    await input.trigger('blur')
+
+    expect(wrapper.get('[role="alert"]').text()).toBe('Enter a valid email')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    wrapper.unmount()
+    scope.stop()
   })
 })

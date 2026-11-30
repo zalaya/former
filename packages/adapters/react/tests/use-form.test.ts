@@ -1,13 +1,47 @@
 import { defineForm, type ValidationOutcome } from '@former/engine'
-import { act, renderHook } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { createElement, StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { useForm } from '@/index'
+import type { FieldProps } from '@/index'
+import { Field, useForm } from '@/index'
 
 function Probe() {
   const form = useForm({ fields: { name: { initialValue: 'Ada' } } })
   return createElement('output', null, form.state.values.name)
+}
+
+function AccessibleFieldForm() {
+  const form = useForm({
+    fields: {
+      email: { initialValue: '', label: 'Email', description: 'Used for sign in' }
+    },
+    validateOnBlur: true,
+    validation: (values) =>
+      values.email.includes('@')
+        ? { value: values }
+        : { issues: [{ message: 'Enter a valid email', path: [{ key: 'email' }] }] }
+  })
+  type Fields = typeof form.definition.fields
+  type Output = Extract<Awaited<ReturnType<typeof form.validate>>, { status: 'valid' }>['value']
+  const EmailField = Field<Fields, Output, 'email'>
+  const children: NonNullable<FieldProps<Fields, Output, 'email'>['children']> = ({
+    inputProps,
+    labelProps,
+    descriptionProps,
+    error,
+    errorProps
+  }) =>
+    createElement(
+      'div',
+      null,
+      createElement('label', { ...labelProps, htmlFor: inputProps.id }, 'Email'),
+      createElement('input', { ...inputProps, type: 'email' }),
+      descriptionProps && createElement('span', descriptionProps, 'Used for sign in'),
+      error && createElement('span', errorProps, error)
+    )
+
+  return createElement(EmailField, { form, name: 'email', children })
 }
 
 describe('useForm', () => {
@@ -88,5 +122,23 @@ describe('useForm', () => {
 
   it('renders its initial snapshot during server rendering', () => {
     expect(renderToString(createElement(Probe))).toBe('<output>Ada</output>')
+  })
+
+  it('binds an accessible custom controlled input and displays validation feedback', async () => {
+    render(createElement(AccessibleFieldForm))
+    const input = screen.getByRole('textbox', { name: 'Email' }) as unknown as {
+      getAttribute(name: string): string | null
+    }
+
+    expect(input.getAttribute('aria-describedby')).toContain('description')
+
+    fireEvent.blur(input)
+
+    await waitFor(() => {
+      expect(
+        (screen.getByRole('alert') as unknown as { textContent: string | null }).textContent
+      ).toBe('Enter a valid email')
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+    })
   })
 })

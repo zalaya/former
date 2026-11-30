@@ -1,9 +1,41 @@
-import type { FieldsDefinition, FormDefinition, FormValues } from '@/definition/definition'
+import type {
+  FieldDefinition,
+  FieldsDefinition,
+  FormDefinition,
+  FormValues
+} from '@/definition/definition'
 import type { ValidationIssue, ValidationOutcome, ValidationState } from '@/validation/types'
 
 export interface FormState<Values> {
   readonly values: Readonly<Values>
   readonly dirty: boolean
+  readonly fields: Readonly<{ [Name in keyof Values]: FieldState }>
+}
+
+export interface FieldState {
+  readonly touched: boolean
+  readonly dirty: boolean
+}
+
+export interface FieldControllerState<Value> extends FieldState {
+  readonly value: Value
+  readonly errors: readonly string[]
+  readonly error: string | undefined
+  readonly invalid: boolean
+  readonly showError: boolean
+}
+
+export interface FieldController<
+  Value,
+  Output,
+  Definition extends FieldDefinition = FieldDefinition
+> {
+  readonly name: string
+  readonly definition: Definition
+  readonly state: FieldControllerState<Value>
+  setValue(value: Value): void
+  touch(): void
+  blur(): Promise<ValidationOutcome<Output> | undefined>
 }
 
 export type FieldUpdate<Fields extends FieldsDefinition> = {
@@ -33,6 +65,11 @@ export interface FormInstance<Fields extends FieldsDefinition, Output = FormValu
   getState(): FormSnapshot<FormValues<Fields>>
   setValue(...update: FieldUpdate<Fields>): void
   setValues(values: Partial<FormValues<Fields>>): void
+  field<Name extends keyof Fields>(
+    name: Name
+  ): FieldController<FormValues<Fields>[Name], Output, Fields[Name]>
+  touch<Name extends keyof Fields>(name: Name): void
+  blur<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output> | undefined>
   validate(): Promise<ValidationOutcome<Output>>
   submit(handler: SubmitHandler<Output>): Promise<SubmissionOutcome>
   reset(): void

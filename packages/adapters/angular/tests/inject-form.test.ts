@@ -1,6 +1,6 @@
 import { DestroyRef, Injector, runInInjectionContext } from '@angular/core'
 import { describe, expect, it } from 'vitest'
-import { injectForm } from '@/index'
+import { injectField, injectForm } from '@/index'
 
 class TestDestroyRef extends DestroyRef {
   private readonly callbacks = new Set<() => void>()
@@ -59,5 +59,24 @@ describe('injectForm', () => {
 
   it('requires an Angular injection context', () => {
     expect(() => injectForm({ fields: { name: { initialValue: 'Ada' } } })).toThrow()
+  })
+
+  it('exposes accessible reactive bindings for controlled fields', () => {
+    const { injector, form } = createFormInInjectionContext()
+    const field = runInInjectionContext(injector, () =>
+      injectField(form, 'name', { id: 'profile-name' })
+    )
+
+    expect(field.state().value).toBe('Ada')
+    expect(field.inputProps()).toMatchObject({
+      id: 'profile-name',
+      name: 'name',
+      'aria-invalid': undefined
+    })
+
+    field.onInput({ target: { value: 'Grace' } })
+    expect(field.state().value).toBe('Grace')
+
+    injector.destroy()
   })
 })

@@ -29,6 +29,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
 
     if (
       cachedSnapshot?.values === formState.values &&
+      cachedSnapshot.fields === formState.fields &&
       cachedSnapshot.validation === validationState &&
       cachedSnapshot.submission === submissionState
     ) {
@@ -111,6 +112,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
 
     if (result.status === 'invalid') {
       submissionState = Object.freeze({ status: 'idle' })
+      state.touchAll()
       subscriptions.notify(getState())
       if (current !== submissionRevision) return { status: 'stale' }
 
@@ -140,6 +142,14 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     invalidateAndNotify(true)
   }
 
+  async function blur<Name extends keyof Fields>(
+    name: Name
+  ): Promise<ValidationOutcome<Output> | undefined> {
+    if (state.touch(name)) subscriptions.notify(getState())
+    if (!snapshot.validateOnBlur) return undefined
+    return validation.validate(state.getValues())
+  }
+
   return {
     definition: snapshot,
     getValue: state.getValue,
@@ -153,9 +163,41 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     setValues(values) {
       publishChange(state.setValues(values))
     },
+    field(name) {
+      return {
+        name: String(name),
+        definition: snapshot.fields[name],
+        get state() {
+          const formState = getState()
+          const errors = formState.validation.fieldErrors[name] ?? []
+          const fieldState = formState.fields[name]
+          return Object.freeze({
+            ...fieldState,
+            value: formState.values[name],
+            errors,
+            error: errors[0],
+            invalid: errors.length > 0,
+            showError: fieldState.touched && errors.length > 0
+          })
+        },
+        setValue(value) {
+          publishChange(state.setValue(name, value))
+        },
+        touch() {
+          if (state.touch(name)) subscriptions.notify(getState())
+        },
+        blur() {
+          return blur(name)
+        }
+      }
+    },
     reset() {
       invalidateAndNotify(state.reset())
     },
+    touch(name) {
+      if (state.touch(name)) subscriptions.notify(getState())
+    },
+    blur,
     subscribe: subscriptions.subscribe
   }
 }

@@ -4,8 +4,7 @@
     "lib": ["es2022", "dom", "dom.iterable"],
     "paths": {
       "@/*": ["./src/*"]
-    },
-    "types": ["vite/client"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
 }

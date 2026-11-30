@@ -16,7 +16,23 @@ export function createFormStore<Fields extends FieldsDefinition>(
   let values: FormValues<Fields> = { ...initialValues }
   let valuesSnapshot: Readonly<FormValues<Fields>> = Object.freeze({ ...values })
   let dirty = false
+  let touched: Partial<Record<keyof Fields, boolean>> = {}
   let cachedState: FormState<FormValues<Fields>> | undefined
+  let fieldStates: FormState<FormValues<Fields>>['fields'] = createFieldStates()
+
+  function createFieldStates(): FormState<FormValues<Fields>>['fields'] {
+    return Object.freeze(
+      Object.fromEntries(
+        Object.keys(fields).map((name) => [
+          name,
+          Object.freeze({
+            touched: touched[name as keyof Fields] === true,
+            dirty: !Object.is(values[name as keyof Fields], initialValues[name as keyof Fields])
+          })
+        ])
+      )
+    ) as FormState<FormValues<Fields>>['fields']
+  }
 
   function getField(name: PropertyKey): FieldDefinition {
     const field = Object.hasOwn(fields, name) ? fields[name as keyof Fields] : undefined
@@ -27,12 +43,13 @@ export function createFormStore<Fields extends FieldsDefinition>(
   function updateSnapshot(): void {
     dirty = hasChanges<FormValues<Fields>>(initialValues, values)
     valuesSnapshot = Object.freeze({ ...values })
+    fieldStates = createFieldStates()
   }
 
   function getState(): FormState<FormValues<Fields>> {
     if (cachedState?.values === valuesSnapshot) return cachedState
 
-    cachedState = Object.freeze({ values: valuesSnapshot, dirty })
+    cachedState = Object.freeze({ values: valuesSnapshot, dirty, fields: fieldStates })
     return cachedState
   }
 
@@ -70,9 +87,37 @@ export function createFormStore<Fields extends FieldsDefinition>(
     return true
   }
 
-  function reset(): boolean {
-    return setValues(initialValues)
+  function touch<Name extends keyof Fields>(name: Name): boolean {
+    getField(name)
+    if (touched[name]) return false
+
+    touched = { ...touched, [name]: true }
+    fieldStates = createFieldStates()
+    cachedState = undefined
+    return true
   }
 
-  return { getValue, getValues, getState, setValue, setValues, reset }
+  function touchAll(): boolean {
+    const names = Object.keys(fields) as (keyof Fields)[]
+    if (names.every((name) => touched[name])) return false
+
+    touched = Object.fromEntries(names.map((name) => [name, true])) as Partial<
+      Record<keyof Fields, boolean>
+    >
+    fieldStates = createFieldStates()
+    cachedState = undefined
+    return true
+  }
+
+  function reset(): boolean {
+    const valuesChanged = setValues(initialValues)
+    if (Reflect.ownKeys(touched).length === 0) return valuesChanged
+
+    touched = {}
+    fieldStates = createFieldStates()
+    cachedState = undefined
+    return true
+  }
+
+  return { getValue, getValues, getState, setValue, setValues, touch, touchAll, reset }
 }

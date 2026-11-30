@@ -1,12 +1,13 @@
 import { defineForm } from '@former/engine'
-import { useForm } from '@former/react-adapter'
+import { Field, useForm } from '@former/react-adapter'
 import { useState } from 'react'
 
 const definition = defineForm({
   fields: {
-    email: { initialValue: '' },
-    password: { initialValue: '' }
+    email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
+    password: { initialValue: '', label: 'Password' }
   },
+  validateOnBlur: true,
   validation(values) {
     const issues = []
 
@@ -36,24 +37,25 @@ export function MediumForm() {
   return (
     <section>
       <h2>Medium</h2>
-      <label>
-        Email
-        <input
-          type='email'
-          value={form.state.values.email}
-          onChange={(event) => form.setValue('email', event.currentTarget.value)}
-        />
-      </label>
-      <p>{form.state.validation.fieldErrors.email?.[0]}</p>
-      <label>
-        Password
-        <input
-          type='password'
-          value={form.state.values.password}
-          onChange={(event) => form.setValue('password', event.currentTarget.value)}
-        />
-      </label>
-      <p>{form.state.validation.fieldErrors.password?.[0]}</p>
+      <Field form={form} name='email'>
+        {({ field, inputProps, descriptionProps, error, errorProps }) => (
+          <>
+            <label htmlFor={inputProps.id}>Email</label>
+            <input type='email' {...inputProps} />
+            {descriptionProps && <p {...descriptionProps}>{field.definition.description}</p>}
+            {error && <p {...errorProps}>{error}</p>}
+          </>
+        )}
+      </Field>
+      <Field form={form} name='password'>
+        {({ inputProps, error, errorProps }) => (
+          <>
+            <label htmlFor={inputProps.id}>Password</label>
+            <input type='password' {...inputProps} />
+            {error && <p {...errorProps}>{error}</p>}
+          </>
+        )}
+      </Field>
       <button
         type='button'
         onClick={login}

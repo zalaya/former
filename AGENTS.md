@@ -18,6 +18,12 @@ The engine lives in `packages/engine` and has package name `@former/engine`. For
 
 Keep the engine independent of UI components and specific validation providers. Integrations connect those tools to the engine without making them required dependencies.
 
+The product will provide a robust component API and a simpler high-level form API through optional integrations. These APIs should make accessible, customizable form rendering easy while keeping the engine headless and usable without UI dependencies. Do not couple engine state or validation to a specific component library.
+
+Former must prioritize interoperability with popular validation providers, framework component libraries, and design systems such as Zod, Valibot, ArkType, shadcn/ui, and user-owned components. Use stable contracts and optional integrations instead of mandatory provider or UI dependencies. Do not claim automatic compatibility with every form library; define and test explicit integration paths for the libraries Former supports.
+
+Validation compatibility is based on Standard Schema v1. A conforming schema can be passed directly without a Former-specific adapter or runtime dependency. Promise support, validation issues, input/output types, and transformed output must be tested. CI tests the declared minimums and latest versions of Zod 3.24.0+, Valibot 1.0.0+, ArkType 2.0.0+, Yup 1.7.0+, and Joi 18.0.0+; the lockfile also pins the current integration-test versions. The compatibility guarantee applies to provider versions in this tested CI matrix; dependency ranges alone do not define supported versions. Add a provider/version to that matrix before documenting it as tested. Libraries without Standard Schema support need an optional adapter with its own tests.
+
 The React adapter's `useForm(definition)` creates one engine instance per mounted hook. The Vue adapter's `useForm(definition)` owns its subscription for the active effect scope. The Angular adapter's `injectForm(definition)` owns its subscription for the active injection context. Each adapter returns engine methods with a framework-reactive `state` snapshot.
 
 ## Code style
@@ -65,9 +71,17 @@ Call `await form.validate()` to receive a discriminated result with status `vali
 
 Read `form.getState().validation` for status, `fieldErrors`, and `formErrors`. Status starts at `idle` and becomes `validating`, then `valid` or `invalid`. Paths are grouped by their first segment when it names a field; missing or unknown paths become form errors. Multiple messages are preserved.
 
-Changed values and reset clear validation state and invalidate pending results. Starting another validation also invalidates the previous run. Stale results never update state. Providers are not cancelled and may continue running. Unchanged value updates preserve validation state.
+Pass Zod, Valibot, ArkType, Yup, or Joi schemas directly as `defineForm({ fields, validation: schema })`. Standard Schema normalizes the result shape and paths, but each provider owns its message wording. Schema input types must accept editable form values. Yup coercion does not always widen its inferred input type; use a schema matching the editable value type or a custom validation function when inference rejects runtime coercion. Joi schemas may need an explicit output type, such as `Joi.object<{ age: number }>({ age: Joi.number() })`. Zod, Valibot, and ArkType output inference and transforms are covered by compile-time integration assertions.
 
-Provider exceptions reject `validate()` and restore idle state for the current run; they are not converted into user validation errors. Stale provider exceptions return a stale result. Validation is manual; it does not run on change or blur.
+Use `form.field(name)` for a typed field controller. Its `state` exposes the current `value`, `errors`, first `error`, `invalid`, `touched`, `dirty`, and `showError`; its methods set the value, mark it touched, and handle blur. On an invalid submit, all fields become touched so their errors can be displayed. `form.getState().fields[name]` remains available for direct state access. Set `validateOnBlur: true` in the form definition to validate the full form on blur; otherwise blur only marks the field touched.
+
+React and Vue adapters export a headless `Field` component and a typed `useField` helper. The component uses a render prop or slot so applications can supply native inputs, shadcn/ui controls, or their own controlled components. Its bindings provide input props, label relationships, descriptions, and accessible error props. Angular exposes `injectField(form, name)` with signal-backed state and the same accessibility metadata for use in standalone templates and custom controls. No adapter ships visual styles or requires a component library.
+
+For React with shadcn/ui, spread `inputProps` onto the generated `Input` and render the provided label and error relationships: `<Field form={form} name="email">{({ inputProps, labelProps, error, errorProps }) => <><Label {...labelProps}>Email</Label><Input {...inputProps} />{error && <p {...errorProps}>{error}</p>}</>}</Field>`. For Vue, bind the slot's `inputProps` to a control or map its value and events to the component's `modelValue` contract. For Angular, bind `injectField`'s `inputProps()` and `state()` to a control and call `setValue()` for custom value models.
+
+Changed values and reset clear validation state and invalidate pending results. Starting another validation also invalidates the previous run. Stale results never update state. Providers are not cancelled and may continue running. Unchanged value updates preserve validation state. State snapshots keep their reference until values, field interaction state, validation, or submission changes. Validation is manual by default; `validateOnBlur` opts into full-form validation from `blur(name)`.
+
+Provider exceptions reject validation calls and restore idle state for the current run; they are not converted into user validation errors. Stale provider exceptions return a stale result.
 
 Subscriber exceptions reject the operation that notifies them and are reported after all subscribers run. A failure while notifying the initial `validating` state prevents the provider from running and restores `idle`; a failure while notifying a committed `valid` or `invalid` result does not roll back that result.
 

@@ -1,4 +1,6 @@
 import type {
+  FieldController,
+  FieldControllerState,
   FieldsDefinition,
   FormDefinition,
   FormInstance,
@@ -6,8 +8,15 @@ import type {
   FormValues
 } from '@former/engine'
 import { createForm } from '@former/engine'
-import type { ShallowRef } from 'vue'
-import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef } from 'vue'
+import type { ComputedRef, PropType, ShallowRef } from 'vue'
+import {
+  computed,
+  defineComponent,
+  getCurrentScope,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef
+} from 'vue'
 
 export type VueFormInstance<
   Fields extends FieldsDefinition,
@@ -33,3 +42,102 @@ export function useForm<Fields extends FieldsDefinition, Output = FormValues<Fie
 
   return { ...form, state: shallowReadonly(state) }
 }
+
+export interface VueFieldBinding<Value, Output> {
+  readonly field: FieldController<Value, Output>
+  readonly state: ComputedRef<FieldControllerState<Value>>
+  readonly id: string
+  readonly error: ComputedRef<string | undefined>
+  readonly inputProps: ComputedRef<{
+    readonly id: string
+    readonly name: string
+    readonly value: string | number | undefined
+    readonly checked: boolean | undefined
+    readonly 'aria-invalid': boolean | undefined
+    readonly 'aria-describedby': string | undefined
+    readonly onInput: (event: unknown) => void
+    readonly onBlur: () => void
+  }>
+  readonly labelProps: { readonly for: string }
+  readonly descriptionProps: { readonly id: string } | undefined
+  readonly errorProps: { readonly id: string; readonly role: 'alert' }
+}
+
+export function useField<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
+  form: VueFormInstance<Fields, Output>,
+  name: Name,
+  options: { readonly id?: string } = {}
+): VueFieldBinding<FormValues<Fields>[Name], Output> {
+  const field = form.field(name)
+  const id = options.id ?? `former-${String(name)}`
+  const descriptionId = field.definition.description ? `${id}-description` : undefined
+  const errorId = `${id}-error`
+  const state = computed(() => {
+    form.state.value
+    return field.state
+  })
+
+  const inputProps = computed(() => ({
+    id,
+    name: String(name),
+    value:
+      typeof state.value.value === 'boolean' ? undefined : (state.value.value as string | number),
+    checked: typeof state.value.value === 'boolean' ? state.value.value : undefined,
+    'aria-invalid': state.value.showError || undefined,
+    'aria-describedby':
+      [descriptionId, state.value.showError ? errorId : undefined].filter(Boolean).join(' ') ||
+      undefined,
+    onInput(event: unknown) {
+      const target = (event as { target?: { value?: string; checked?: boolean } }).target
+      if (!target) return
+
+      if (field.definition.control === 'checkbox' || typeof field.state.value === 'boolean') {
+        field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
+      } else if (field.definition.control === 'number') {
+        if (target.value === '' || target.value === undefined) return
+        const value = Number(target.value)
+        if (Number.isFinite(value)) field.setValue(value as FormValues<Fields>[Name])
+      } else if (field.definition.control === 'select' && field.definition.allowedValues) {
+        const value = field.definition.allowedValues.find((item) => String(item) === target.value)
+        if (value !== undefined) field.setValue(value as FormValues<Fields>[Name])
+      } else {
+        field.setValue((target.value ?? '') as FormValues<Fields>[Name])
+      }
+    },
+    onBlur() {
+      void field.blur()
+    }
+  }))
+
+  return {
+    field,
+    state,
+    id,
+    error: computed(() => (state.value.showError ? state.value.error : undefined)),
+    inputProps,
+    labelProps: { for: id },
+    descriptionProps: descriptionId ? { id: descriptionId } : undefined,
+    errorProps: { id: errorId, role: 'alert' }
+  }
+}
+
+export const Field = defineComponent({
+  name: 'FormerField',
+  props: {
+    form: {
+      type: Object as PropType<VueFormInstance<any, any>>,
+      required: true
+    },
+    name: { type: String, required: true },
+    id: { type: String, required: false }
+  },
+  setup(props, { slots }) {
+    const binding = useField(
+      props.form as VueFormInstance<any, any>,
+      props.name,
+      props.id ? { id: props.id } : {}
+    )
+
+    return () => slots.default?.(binding)
+  }
+})

@@ -15,9 +15,17 @@
   "scripts": {
     "build": "bun --bun run tsdown --config-loader native",
     "test": "vitest run",
+    "test:providers": "vitest run tests/validation/providers.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@standard-schema/spec": "^1.1.0"
+  },
+  "devDependencies": {
+    "arktype": "^2.2.9",
+    "joi": "^18.0.0",
+    "valibot": "^1.5.0",
+    "yup": "^1.7.1",
+    "zod": "^4.6.7"
   }
 }

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { defineForm } from '@former/engine'
-import { useForm } from '@former/vue-adapter'
+import { Field, useForm } from '@former/vue-adapter'
 
 const form = useForm(
   defineForm({
     fields: {
-      email: { initialValue: '' },
-      password: { initialValue: '' }
+      email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
+      password: { initialValue: '', label: 'Password' }
     },
+    validateOnBlur: true,
     validation(values) {
       const issues = []
 
@@ -38,24 +39,17 @@ async function login() {
 <template>
   <section>
     <h2>Medium</h2>
-    <label>
-      Email
-      <input
-        type="email"
-        :value="state.values.email"
-        @input="form.setValue('email', ($event.target as HTMLInputElement).value)"
-      />
-    </label>
-    <p>{{ state.validation.fieldErrors.email?.[0] }}</p>
-    <label>
-      Password
-      <input
-        type="password"
-        :value="state.values.password"
-        @input="form.setValue('password', ($event.target as HTMLInputElement).value)"
-      />
-    </label>
-    <p>{{ state.validation.fieldErrors.password?.[0] }}</p>
+    <Field :form="form" name="email" v-slot="{ field, state, inputProps, labelProps, descriptionProps, error, errorProps }">
+      <label v-bind="labelProps">Email</label>
+      <input type="email" v-bind="inputProps" />
+      <p v-if="descriptionProps" v-bind="descriptionProps">{{ field.definition.description }}</p>
+      <p v-if="error" v-bind="errorProps">{{ error }}</p>
+    </Field>
+    <Field :form="form" name="password" v-slot="{ state, inputProps, labelProps, error, errorProps }">
+      <label v-bind="labelProps">Password</label>
+      <input type="password" v-bind="inputProps" />
+      <p v-if="error" v-bind="errorProps">{{ error }}</p>
+    </Field>
     <button type="button" :disabled="state.submission.status === 'submitting'" @click="login">
       {{ state.submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
     </button>

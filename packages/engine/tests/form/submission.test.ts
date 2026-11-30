@@ -51,6 +51,7 @@ describe('form submission', () => {
     expect(handler).not.toHaveBeenCalled()
     expect(form.getState().validation.status).toBe('invalid')
     expect(form.getState().submission.status).toBe('idle')
+    expect(form.getState().fields.email.touched).toBe(true)
   })
 
   it('returns stale when values change during submission', async () => {

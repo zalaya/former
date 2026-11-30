@@ -9,6 +9,9 @@ export type {
 export { defineForm } from '@/definition/definition'
 export { createForm } from '@/form/instance'
 export type {
+  FieldController,
+  FieldControllerState,
+  FieldState,
   FieldUpdate,
   FormInstance,
   FormSnapshot,

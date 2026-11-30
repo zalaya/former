@@ -1,0 +1,54 @@
+name: Validation compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  providers:
+    name: ${{ matrix.provider }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: zod
+            version: 3.24.0
+          - provider: zod
+            version: latest
+          - provider: valibot
+            version: 1.0.0
+          - provider: valibot
+            version: latest
+          - provider: arktype
+            version: 2.0.0
+          - provider: arktype
+            version: latest
+          - provider: yup
+            version: 1.7.0
+          - provider: yup
+            version: latest
+          - provider: joi
+            version: 18.0.0
+          - provider: joi
+            version: latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-workspace
+      - name: Install provider version
+        run: bun add --no-save --cwd packages/engine "${{ matrix.provider }}@${{ matrix.version }}"
+      - name: Test provider compatibility
+        run: bun run --filter @former/engine test:providers

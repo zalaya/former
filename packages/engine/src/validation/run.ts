@@ -22,11 +22,11 @@ function resolveValidation<Values extends object, Output>(
 ): ValidationResult<Output> | Promise<ValidationResult<Output>> {
   if (!validator) return { value: values as unknown as Output }
 
-  const input = Object.freeze(values)
+  const input = { ...values }
 
   if ('~standard' in validator) return validator['~standard'].validate(input)
 
-  return validator(input)
+  return validator(Object.freeze(input))
 }
 
 export function createValidation<Values extends object, Output>(

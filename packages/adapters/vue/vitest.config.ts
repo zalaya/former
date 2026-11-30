@@ -8,7 +8,7 @@ export default mergeConfig(
     root: resolve(import.meta.dirname),
     test: {
       include: ['tests/**/*.test.ts'],
-      environment: 'node'
+      environment: 'jsdom'
     }
   })
 )

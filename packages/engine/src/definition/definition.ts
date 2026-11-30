@@ -66,17 +66,20 @@ export interface FormDefinition<
 > {
   readonly fields: Fields
   readonly validation?: Validator<FormValues<Fields>, Output>
+  readonly validateOnBlur?: boolean
 }
 
 interface FunctionDefinition<Fields extends FieldsDefinition, Output> {
   readonly fields: Fields & DefinitionFields<NoInfer<Fields>>
   readonly validation?: ValidationFunction<NoInfer<FormValues<Fields>>, Output>
+  readonly validateOnBlur?: boolean
 }
 
 interface SchemaDefinition<Fields extends FieldsDefinition, Schema extends StandardSchemaV1> {
   readonly fields: Fields & DefinitionFields<NoInfer<Fields>>
   readonly validation: Schema &
     (FormValues<Fields> extends StandardSchemaV1.InferInput<Schema> ? unknown : never)
+  readonly validateOnBlur?: boolean
 }
 
 export function defineForm<const Fields extends FieldsDefinition, Schema extends StandardSchemaV1>(
