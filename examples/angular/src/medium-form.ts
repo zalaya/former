@@ -31,6 +31,26 @@ import { defineForm } from '@former/engine'
         (input)="nickname.onInput($event)"
         (blur)="nickname.blur()"
       />
+      <h3>Additional contacts</h3>
+      @for (item of contacts.items; track item.id) {
+        <div>
+          <label [for]="'contact-' + item.id">Contact email</label>
+          <input
+            type="email"
+            [id]="'contact-' + item.id"
+            [value]="getContactEmail(item.index)"
+            [attr.aria-invalid]="getContactError(item.index) ? true : undefined"
+            [attr.aria-describedby]="getContactError(item.index) ? 'contact-error-' + item.id : undefined"
+            (input)="setContactEmail(item.index, $event)"
+            (blur)="blurContact(item.index)"
+          />
+          @if (getContactError(item.index); as error) {
+            <p [id]="'contact-error-' + item.id" role="alert">{{ error }}</p>
+          }
+          <button type="button" (click)="contacts.remove(item.id)">Remove contact</button>
+        </div>
+      }
+      <button type="button" (click)="contacts.append()">Add contact</button>
       @if (email.error()) {
         <p [id]="email.errorProps.id" role="alert">{{ email.error() }}</p>
       }
@@ -73,7 +93,8 @@ export class MediumForm {
       fields: {
         email: { initialValue: '' },
         password: { initialValue: '' },
-        profile: { fields: { nickname: { initialValue: '' } } }
+        profile: { fields: { nickname: { initialValue: '' } } },
+        contacts: { array: { email: { initialValue: '' } } }
       },
       fieldVisibility: {
         password: (values) => values.email.includes('@')
@@ -98,13 +119,34 @@ export class MediumForm {
   readonly email = injectField(this.form, 'email')
   readonly password = injectField(this.form, 'password')
   readonly nickname = injectField(this.form, 'profile.nickname')
+  readonly contacts = this.form.array('contacts')
 
   async loadExample(): Promise<void> {
     await this.form.initialize(async () => ({
       email: 'ada@example.com',
       password: 'password123',
-      profile: { nickname: '' }
+      profile: { nickname: '' },
+      contacts: []
     }))
+  }
+
+  getContactEmail(index: number): string {
+    return this.form.getValue(`contacts[${index}].email`)
+  }
+
+  setContactEmail(index: number, event: Event): void {
+    const target = event.target
+    if (target instanceof HTMLInputElement) {
+      void this.form.setValue(`contacts[${index}].email`, target.value)
+    }
+  }
+
+  getContactError(index: number): string | undefined {
+    return this.form.field(`contacts[${index}].email`).state.error
+  }
+
+  blurContact(index: number): void {
+    void this.form.blur(`contacts[${index}].email`)
   }
 
   async login(): Promise<void> {

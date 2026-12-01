@@ -1,0 +1,51 @@
+{
+  "name": "@former/steps",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["build/"],
+  "main": "build/index.mjs",
+  "types": "build/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.mts",
+      "import": "./build/index.mjs"
+    },
+    "./react": {
+      "types": "./build/react.d.mts",
+      "import": "./build/react.mjs"
+    },
+    "./vue": {
+      "types": "./build/vue.d.mts",
+      "import": "./build/vue.mjs"
+    },
+    "./angular": {
+      "types": "./build/angular.d.mts",
+      "import": "./build/angular.mjs"
+    }
+  },
+  "scripts": {
+    "build": "bun --bun run tsdown --config-loader native",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@former/engine": "workspace:*"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=17.0.0",
+    "react": ">=18.0.0",
+    "vue": ">=3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": { "optional": true },
+    "react": { "optional": true },
+    "vue": { "optional": true }
+  },
+  "devDependencies": {
+    "@angular/core": "^22.3.0",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "vue": "^3.5.46"
+  }
+}

@@ -49,6 +49,7 @@ export function injectField<
   const stateSignal = signal(field.state)
   const state = stateSignal.asReadonly()
   const unsubscribe = form.subscribe(() => {
+    if (!form.getState().fields[name]) return
     stateSignal.set(field.state)
   })
   const inputProps = computed(() => ({

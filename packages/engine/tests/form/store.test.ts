@@ -275,6 +275,61 @@ describe('form state', () => {
     expect(form.getState().serverErrors.fieldErrors['profile.email']).toBeUndefined()
   })
 
+  it('keeps array item identity, touched state, and errors when items move', async () => {
+    const form = createForm({
+      fields: {
+        contacts: {
+          array: {
+            name: { initialValue: '' },
+            email: { initialValue: '' }
+          }
+        }
+      },
+      validation(values) {
+        const issues = values.contacts.flatMap((contact, index) =>
+          contact.email ? [] : [{ message: 'Enter an email', path: ['contacts', index, 'email'] }]
+        )
+        return issues.length > 0 ? { issues } : { value: values }
+      }
+    })
+    const contacts = form.array('contacts')
+
+    expect(contacts.items).toEqual([])
+    await contacts.append()
+    await contacts.append({ name: 'Lin', email: 'lin@example.com' })
+
+    const [first, second] = contacts.items
+    if (!first || !second) throw new Error('Expected two contact items')
+    expect(first.id).not.toBe(second.id)
+    expectTypeOf(form.getValue('contacts[0].email')).toEqualTypeOf<string>()
+
+    form.touch('contacts[0].name')
+    form.setServerErrors({
+      fieldErrors: { 'contacts[0].email': ['Check this address'] }
+    })
+    await expect(form.validate()).resolves.toMatchObject({ status: 'invalid' })
+    expect(form.getState().validation.fieldErrors['contacts[0].email']).toEqual(['Enter an email'])
+
+    await contacts.move(first.id, 1)
+
+    expect(contacts.items.map((item) => item.id)).toEqual([second.id, first.id])
+    expect(form.getValues().contacts).toEqual([
+      { name: 'Lin', email: 'lin@example.com' },
+      { name: '', email: '' }
+    ])
+    expect(form.getState().fields['contacts[1].name']?.touched).toBe(true)
+    expect(form.getState().validation.fieldErrors['contacts[1].email']).toEqual(['Enter an email'])
+    expect(form.getState().serverErrors.fieldErrors['contacts[1].email']).toEqual([
+      'Check this address'
+    ])
+
+    await contacts.remove(first.id)
+    expect(contacts.items.map((item) => item.id)).toEqual([second.id])
+    expect(form.getValues().contacts).toEqual([{ name: 'Lin', email: 'lin@example.com' }])
+    expect(form.getState().validation.fieldErrors).toEqual({})
+    expect(form.getState().serverErrors.fieldErrors).toEqual({})
+  })
+
   it('keeps server errors separate and clears them after any value change', async () => {
     const form = createForm({
       fields: { email: { initialValue: '' }, password: { initialValue: '' } }

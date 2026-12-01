@@ -3,12 +3,14 @@ import type { ValidationErrors, ValidationIssue, ValidationMessages } from '@/va
 function hasPath(values: object, path: string): boolean {
   let current: unknown = values
 
-  for (const segment of path.split('.')) {
-    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, segment)) {
+  for (const segment of path.matchAll(/([^[.\]]+)|\[(\d+)\]/g)) {
+    const key = segment[2] === undefined ? segment[1] : Number(segment[2])
+    if (key === undefined) return false
+    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, key)) {
       return false
     }
 
-    current = Reflect.get(current, segment)
+    current = Reflect.get(current, key)
   }
 
   return true
@@ -22,11 +24,14 @@ export function groupIssues<Values extends object>(
   const formErrors: string[] = []
 
   for (const issue of issues) {
-    const path = issue.path?.map((segment) => {
+    const segments = issue.path?.map((segment) => {
       if (typeof segment === 'object' && segment !== null) return String(segment.key)
       return String(segment)
     })
-    const key = path?.join('.')
+    const key = segments?.reduce((path, segment) => {
+      if (/^\d+$/.test(segment)) return `${path}[${segment}]`
+      return path ? `${path}.${segment}` : segment
+    }, '')
 
     if (key === undefined || !hasPath(values, key)) {
       formErrors.push(issue.message)
@@ -34,8 +39,10 @@ export function groupIssues<Values extends object>(
     }
 
     let fieldValue: unknown = values
-    for (const segment of key.split('.')) {
+    for (const [, property, index] of key.matchAll(/([^[.\]]+)|\[(\d+)\]/g)) {
       if (typeof fieldValue !== 'object' || fieldValue === null) break
+      const segment = index === undefined ? property : Number(index)
+      if (segment === undefined) break
       fieldValue = Reflect.get(fieldValue, segment)
     }
 

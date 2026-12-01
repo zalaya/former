@@ -38,7 +38,14 @@ export interface FieldGroup<Fields extends FieldsDefinition> {
   readonly fields: Fields
 }
 
-export type FieldNode = FieldDefinition | FieldGroup<FieldsDefinition>
+export interface FieldArray<Fields extends FieldsDefinition> {
+  readonly array: Fields
+}
+
+export type FieldNode =
+  | FieldDefinition
+  | FieldGroup<FieldsDefinition>
+  | FieldArray<FieldsDefinition>
 
 export type FieldsDefinition = Readonly<Record<string, FieldNode>>
 
@@ -62,7 +69,9 @@ type FieldNodeValue<Node extends FieldNode> = Node extends FieldDefinition
   ? FieldInput<Node>
   : Node extends FieldGroup<infer Children>
     ? FormValues<Children>
-    : never
+    : Node extends FieldArray<infer Children>
+      ? FormValues<Children>[]
+      : never
 
 export type FormValues<Fields extends FieldsDefinition> = {
   -readonly [Name in keyof Fields]: FieldNodeValue<Fields[Name]>
@@ -71,33 +80,83 @@ export type FormValues<Fields extends FieldsDefinition> = {
 export type FieldPath<Values> = {
   [Name in keyof Values & string]: Values[Name] extends FieldValue
     ? Name
-    : Values[Name] extends object
-      ? `${Name}.${FieldPath<Values[Name]>}`
-      : never
+    : Values[Name] extends readonly (infer Item)[]
+      ? Item extends FieldValue
+        ? `${Name}[${number}]`
+        : Item extends object
+          ? `${Name}[${number}].${FieldPath<Item>}`
+          : never
+      : Values[Name] extends object
+        ? `${Name}.${FieldPath<Values[Name]>}`
+        : never
 }[keyof Values & string]
 
-export type PathValue<Values, Path extends string> = Path extends `${infer Head}.${infer Tail}`
-  ? Head extends keyof Values
-    ? PathValue<Values[Head], Tail>
-    : never
-  : Path extends keyof Values
-    ? Values[Path]
-    : never
+export type FieldArrayPath<Fields extends FieldsDefinition> = {
+  [Name in keyof Fields & string]: Fields[Name] extends FieldArray<FieldsDefinition>
+    ? Name
+    : Fields[Name] extends FieldGroup<infer Children>
+      ? `${Name}.${FieldArrayPath<Children>}`
+      : never
+}[keyof Fields & string]
 
-export type FieldAtPath<
+export type FieldArrayAtPath<
   Fields extends FieldsDefinition,
   Path extends string
 > = Path extends `${infer Head}.${infer Tail}`
   ? Head extends keyof Fields
     ? Fields[Head] extends FieldGroup<infer Children>
-      ? FieldAtPath<Children, Tail>
+      ? FieldArrayAtPath<Children, Tail>
       : never
     : never
   : Path extends keyof Fields
-    ? Fields[Path] extends FieldDefinition
-      ? Fields[Path]
+    ? Fields[Path] extends FieldArray<infer Children>
+      ? FormValues<Children>[]
       : never
     : never
+
+export type PathValue<
+  Values,
+  Path extends string
+> = Path extends `${infer Head}[${number}].${infer Tail}`
+  ? Head extends keyof Values
+    ? Values[Head] extends readonly (infer Item)[]
+      ? PathValue<Item, Tail>
+      : never
+    : never
+  : Path extends `${infer Head}[${number}]`
+    ? Head extends keyof Values
+      ? Values[Head] extends readonly (infer Item)[]
+        ? Item
+        : never
+      : never
+    : Path extends `${infer Head}.${infer Tail}`
+      ? Head extends keyof Values
+        ? PathValue<Values[Head], Tail>
+        : never
+      : Path extends keyof Values
+        ? Values[Path]
+        : never
+
+export type FieldAtPath<
+  Fields extends FieldsDefinition,
+  Path extends string
+> = Path extends `${infer Head}[${number}].${infer Tail}`
+  ? Head extends keyof Fields
+    ? Fields[Head] extends FieldArray<infer Children>
+      ? FieldAtPath<Children, Tail>
+      : never
+    : never
+  : Path extends `${infer Head}.${infer Tail}`
+    ? Head extends keyof Fields
+      ? Fields[Head] extends FieldGroup<infer Children>
+        ? FieldAtPath<Children, Tail>
+        : never
+      : never
+    : Path extends keyof Fields
+      ? Fields[Path] extends FieldDefinition
+        ? Fields[Path]
+        : never
+      : never
 
 export type FieldVisibility<Fields extends FieldsDefinition> = Partial<
   Record<FieldPath<FormValues<Fields>>, (values: Readonly<FormValues<Fields>>) => boolean>
@@ -108,7 +167,9 @@ type DefinitionFields<Fields extends FieldsDefinition> = Fields & {
     ? { readonly initialValue: FieldInput<Fields[Name]> }
     : Fields[Name] extends FieldGroup<infer Children>
       ? { readonly fields: DefinitionFields<Children> }
-      : never
+      : Fields[Name] extends FieldArray<infer Children>
+        ? { readonly array: DefinitionFields<Children> }
+        : never
 }
 
 export interface FormDefinition<

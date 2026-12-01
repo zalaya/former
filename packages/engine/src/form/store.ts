@@ -30,31 +30,54 @@ function getPathValue<Values, Path extends string>(
   values: Values,
   path: Path
 ): PathValue<Values, Path> {
-  return path.split('.').reduce<unknown>((current, segment) => {
+  return getPathSegments(path).reduce<unknown>((current, segment) => {
     if (typeof current !== 'object' || current === null) return undefined
     return Reflect.get(current, segment)
   }, values) as PathValue<Values, Path>
 }
 
-function setPathValue<Values>(values: Values, path: string, value: unknown): Values {
-  const [head, ...tail] = path.split('.') as [string, ...string[]]
-  const current = values as Record<string, unknown>
+function getPathSegments(path: string): (string | number)[] {
+  return [...path.matchAll(/([^[.\]]+)|\[(\d+)\]/g)].map(([, property, index]) =>
+    index === undefined ? (property ?? '') : Number(index)
+  )
+}
 
-  return {
-    ...current,
-    [head]: tail.length
-      ? setPathValue(current[head] as Record<string, unknown>, tail.join('.'), value)
-      : value
-  } as Values
+function setPathValue<Values>(values: Values, path: string, value: unknown): Values {
+  const segments = getPathSegments(path)
+
+  function update(current: unknown, offset: number): unknown {
+    const segment = segments[offset]
+    if (segment === undefined) return current
+    const nextSegment = segments[offset + 1]
+    const source = Array.isArray(current)
+      ? [...current]
+      : { ...((current ?? {}) as Record<string, unknown>) }
+    const child = Reflect.get(source, segment)
+    const nextValue =
+      offset === segments.length - 1
+        ? value
+        : update(child ?? (typeof nextSegment === 'number' ? [] : {}), offset + 1)
+
+    Reflect.set(source, segment, nextValue)
+    return source
+  }
+
+  return update(values, 0) as Values
 }
 
 function flattenValues(value: object, prefix = ''): [string, unknown][] {
   return Object.entries(value).flatMap(([key, child]) => {
-    const path = prefix ? `${prefix}.${key}` : key
-    if (typeof child === 'object' && child !== null && !Array.isArray(child)) {
-      return flattenValues(child, path)
-    }
+    const path = prefix ? (Array.isArray(value) ? `${prefix}[${key}]` : `${prefix}.${key}`) : key
+    if (Array.isArray(child)) return [[path, child]]
+    if (typeof child === 'object' && child !== null) return flattenValues(child, path)
+    return [[path, child]]
+  })
+}
 
+function getFieldPathValues(value: object, prefix = ''): [string, unknown][] {
+  return Object.entries(value).flatMap(([key, child]) => {
+    const path = prefix ? (Array.isArray(value) ? `${prefix}[${key}]` : `${prefix}.${key}`) : key
+    if (typeof child === 'object' && child !== null) return getFieldPathValues(child, path)
     return [[path, child]]
   })
 }
@@ -76,7 +99,8 @@ export function createFormStore<Fields extends FieldsDefinition>(
   let fieldStates: FormState<Values>['fields'] = createFieldStates()
 
   function getField(name: string): FieldDefinition {
-    const field = fields[name]
+    const templateName = name.replace(/\[\d+\]/g, '[]')
+    const field = fields[name] ?? fields[templateName]
     if (!field) throw new Error(`Unknown field: ${name}`)
     return field
   }
@@ -86,7 +110,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
 
     return Object.freeze(
       Object.fromEntries(
-        Object.keys(fields).map((name) => [
+        getFieldPathValues(values).map(([name]) => [
           name,
           Object.freeze({
             touched: touched[name as Name] === true,
@@ -99,8 +123,8 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function updateSnapshot(): void {
-    dirty = Object.keys(fields).some(
-      (name) => !Object.is(getPathValue(values, name), getPathValue(baseValues, name))
+    dirty = getFieldPathValues(values).some(
+      ([name]) => !Object.is(getPathValue(values, name), getPathValue(baseValues, name))
     )
     valuesSnapshot = freezeValue(copyValue(values)) as Readonly<Values>
     fieldStates = createFieldStates()
@@ -122,6 +146,12 @@ export function createFormStore<Fields extends FieldsDefinition>(
     return copyValue(values)
   }
 
+  function getArrayValues(name: string): Record<string, unknown>[] {
+    const items = getPathValue(values, name)
+    if (!Array.isArray(items)) throw new Error(`Unknown field array: ${name}`)
+    return items
+  }
+
   function setValue<Path extends Name>(name: Path, value: PathValue<Values, Path>): boolean {
     assertValue(getField(name), value)
     if (Object.is(getPathValue(values, name), value)) return false
@@ -134,7 +164,13 @@ export function createFormStore<Fields extends FieldsDefinition>(
   function setValues(updates: FormValuesUpdate<Values>): boolean {
     const entries = flattenValues(updates)
     for (const [name, value] of entries) {
-      assertValue(getField(name), value)
+      if (Array.isArray(value)) {
+        for (const [path, itemValue] of getFieldPathValues(value, name)) {
+          assertValue(getField(path), itemValue)
+        }
+      } else {
+        assertValue(getField(name), value)
+      }
     }
 
     const changed = entries.some(([name, value]) => !Object.is(getPathValue(values, name), value))
@@ -144,6 +180,37 @@ export function createFormStore<Fields extends FieldsDefinition>(
       (nextValues, [name, value]) => setPathValue(nextValues, name, value),
       values
     )
+    updateSnapshot()
+    return true
+  }
+
+  function setArrayValues(
+    name: string,
+    items: readonly Record<string, unknown>[],
+    mapIndex?: (index: number) => number | undefined
+  ): boolean {
+    const currentItems = getPathValue(values, name) as unknown[]
+    if (currentItems === items) return false
+
+    for (const [path, value] of getFieldPathValues(items, name)) {
+      assertValue(getField(path), value)
+    }
+
+    if (mapIndex) {
+      touched = Object.fromEntries(
+        Object.entries(touched).flatMap(([path, isTouched]) => {
+          if (!path.startsWith(`${name}[`)) return [[path, isTouched]]
+
+          const match = path.slice(name.length).match(/^\[(\d+)\](.*)$/)
+          if (!match) return [[path, isTouched]]
+
+          const nextIndex = mapIndex(Number(match[1]))
+          return nextIndex === undefined ? [] : [[`${name}[${nextIndex}]${match[2]}`, isTouched]]
+        })
+      ) as Partial<Record<Name, boolean>>
+    }
+
+    values = setPathValue(values, name, items)
     updateSnapshot()
     return true
   }
@@ -182,8 +249,8 @@ export function createFormStore<Fields extends FieldsDefinition>(
 
   function replaceInitialValues(nextValues: Values): void {
     const copiedValues = copyValue(nextValues)
-    for (const name of Object.keys(fields)) {
-      assertValue(getField(name), getPathValue(copiedValues, name))
+    for (const [name, value] of getFieldPathValues(copiedValues)) {
+      assertValue(getField(name), value)
     }
 
     baseValues = copiedValues
@@ -195,9 +262,11 @@ export function createFormStore<Fields extends FieldsDefinition>(
   return {
     getValue,
     getValues,
+    getArrayValues,
     getState,
     setValue,
     setValues,
+    setArrayValues,
     touch,
     touchAll,
     reset,

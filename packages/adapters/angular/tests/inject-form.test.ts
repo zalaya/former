@@ -102,6 +102,27 @@ describe('injectForm', () => {
     injector.destroy()
   })
 
+  it('binds array fields and tracks append and remove updates', async () => {
+    const destroyRef = new TestDestroyRef()
+    const injector = Injector.create({
+      providers: [{ provide: DestroyRef, useValue: destroyRef }]
+    })
+    const form = runInInjectionContext(injector, () =>
+      injectForm({ fields: { contacts: { array: { email: { initialValue: '' } } } } })
+    )
+    const contacts = form.array('contacts')
+    await contacts.append()
+    const field = runInInjectionContext(injector, () => injectField(form, 'contacts[0].email'))
+
+    await field.setValue('ada@example.com')
+    expect(field.state().value).toBe('ada@example.com')
+    expect(form.state().values.contacts).toEqual([{ email: 'ada@example.com' }])
+
+    await contacts.remove(contacts.items[0]?.id ?? '')
+    expect(form.state().values.contacts).toEqual([])
+    injector.destroy()
+  })
+
   it('exposes server errors and recomputes field visibility from current values', () => {
     const { injector, form } = (() => {
       const destroyRef = new TestDestroyRef()

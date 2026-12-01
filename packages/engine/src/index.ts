@@ -1,5 +1,8 @@
 export type {
   ControlValues,
+  FieldArray,
+  FieldArrayAtPath,
+  FieldArrayPath,
   FieldAtPath,
   FieldDefinition,
   FieldGroup,
@@ -16,6 +19,8 @@ export type {
 export { defineForm } from '@/definition/definition'
 export { createForm } from '@/form/instance'
 export type {
+  FieldArrayController,
+  FieldArrayItemState,
   FieldController,
   FieldControllerState,
   FieldState,

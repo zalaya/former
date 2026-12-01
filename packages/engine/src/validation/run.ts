@@ -49,6 +49,26 @@ export function createValidation<Values extends object, Output>(
     return true
   }
 
+  function remapFieldErrors(mapPath: (path: string) => string | undefined): boolean {
+    revision++
+    if (state.status === 'validating') {
+      state = emptyState()
+      return true
+    }
+
+    const fieldErrors = Object.fromEntries(
+      Object.entries(state.fieldErrors).flatMap(([path, messages]) => {
+        const nextPath = mapPath(path)
+        return nextPath === undefined ? [] : [[nextPath, messages]]
+      })
+    ) as ValidationState<Values>['fieldErrors']
+    state = Object.freeze({
+      ...state,
+      fieldErrors: Object.freeze(fieldErrors)
+    })
+    return true
+  }
+
   function notifyAfterFailure(validationError: unknown): never {
     try {
       notify()
@@ -108,5 +128,5 @@ export function createValidation<Values extends object, Output>(
     return { status: 'valid', value: result.value }
   }
 
-  return { getState, invalidate, validate }
+  return { getState, invalidate, remapFieldErrors, validate }
 }

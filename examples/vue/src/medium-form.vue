@@ -8,7 +8,8 @@ const form = useForm(
     fields: {
       email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
       password: { initialValue: '', label: 'Password' },
-      profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } }
+      profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } },
+      contacts: { array: { email: { initialValue: '' } } }
     },
     fieldVisibility: {
       password: (values) => values.email.includes('@')
@@ -30,13 +31,15 @@ const form = useForm(
   })
 )
 const state = form.state
+const contacts = form.array('contacts')
 const message = ref('')
 
 async function loadExample() {
   await form.initialize(async () => ({
     email: 'ada@example.com',
     password: 'password123',
-    profile: { nickname: '' }
+    profile: { nickname: '' },
+    contacts: []
   }))
 }
 
@@ -66,6 +69,20 @@ async function login() {
       <label v-bind="labelProps">Nickname</label>
       <input v-bind="inputProps" />
     </Field>
+    <h3>Additional contacts</h3>
+    <div v-for="item in contacts.items" :key="item.id">
+      <Field
+        :form="form"
+        :name="`contacts[${item.index}].email`"
+        v-slot="{ inputProps, labelProps, error, errorProps }"
+      >
+        <label v-bind="labelProps">Contact email</label>
+        <input type="email" v-bind="inputProps" />
+        <p v-if="error" v-bind="errorProps">{{ error }}</p>
+      </Field>
+      <button type="button" @click="contacts.remove(item.id)">Remove contact</button>
+    </div>
+    <button type="button" @click="contacts.append()">Add contact</button>
     <Field :form="form" name="password" v-slot="{ state, inputProps, labelProps, error, errorProps }">
       <template v-if="state.visible">
         <label v-bind="labelProps">Password</label>

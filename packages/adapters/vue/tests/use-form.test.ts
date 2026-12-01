@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, effectScope, h } from 'vue'
-import { Field, useForm } from '@/index'
+import { Field, useField, useForm } from '@/index'
 
 describe('useForm', () => {
   it('keeps a shallow readonly snapshot synchronized with the engine', () => {
@@ -47,6 +47,26 @@ describe('useForm', () => {
       value: { name: 'Grace' }
     })
     expect(form.state.value.validation.status).toBe('valid')
+    scope.stop()
+  })
+
+  it('binds array fields and tracks append and remove updates', async () => {
+    const scope = effectScope()
+    const form = scope.run(() =>
+      useForm({ fields: { contacts: { array: { email: { initialValue: '' } } } } })
+    )
+    if (!form) throw new Error('Expected an active Vue effect scope')
+    const contacts = form.array('contacts')
+    await contacts.append()
+    const field = scope.run(() => useField(form, 'contacts[0].email'))
+    if (!field) throw new Error('Expected an active Vue effect scope')
+
+    await field.field.setValue('ada@example.com')
+    expect(field.state.value.value).toBe('ada@example.com')
+    expect(form.state.value.values.contacts).toEqual([{ email: 'ada@example.com' }])
+
+    await contacts.remove(contacts.items[0]?.id ?? '')
+    expect(form.state.value.values.contacts).toEqual([])
     scope.stop()
   })
 

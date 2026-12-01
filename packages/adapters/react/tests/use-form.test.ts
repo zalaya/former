@@ -182,6 +182,34 @@ describe('useForm', () => {
     expect(renderToString(createElement(Probe))).toBe('<output>Ada</output>')
   })
 
+  it('keeps array field bindings reactive through stable item operations', async () => {
+    const { result } = renderHook(() =>
+      useForm(
+        defineForm({
+          fields: { contacts: { array: { email: { initialValue: '' } } } }
+        })
+      )
+    )
+    let itemId = ''
+
+    await act(async () => {
+      await result.current.array('contacts').append()
+      itemId = result.current.array('contacts').items.at(0)?.id ?? ''
+    })
+
+    expect(itemId).not.toBe('')
+
+    await act(async () => {
+      await result.current.field('contacts[0].email').setValue('ada@example.com')
+    })
+    expect(result.current.getValue('contacts[0].email')).toBe('ada@example.com')
+
+    await act(async () => {
+      await result.current.array('contacts').remove(itemId)
+    })
+    expect(result.current.state.values.contacts).toEqual([])
+  })
+
   it('binds an accessible custom controlled input and displays validation feedback', async () => {
     render(createElement(AccessibleFieldForm))
     const input = screen.getByRole('textbox', { name: 'Email' }) as unknown as {

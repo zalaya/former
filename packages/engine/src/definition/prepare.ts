@@ -1,4 +1,5 @@
 import type {
+  FieldArray,
   FieldDefinition,
   FieldGroup,
   FieldsDefinition,
@@ -23,9 +24,14 @@ function isFieldGroup(node: unknown): node is FieldGroup<FieldsDefinition> {
   return typeof node === 'object' && node !== null && 'fields' in node
 }
 
+function isFieldArray(node: unknown): node is FieldArray<FieldsDefinition> {
+  return typeof node === 'object' && node !== null && 'array' in node
+}
+
 function copyFields(
   fields: FieldsDefinition,
   flatFields: Record<string, FieldDefinition>,
+  fieldArrays: Record<string, Record<string, unknown>>,
   prefix = ''
 ): FieldsDefinition {
   return Object.freeze(
@@ -33,7 +39,16 @@ function copyFields(
       Object.entries(fields).map(([name, node]) => {
         const path = prefix ? `${prefix}.${name}` : name
         if (isFieldGroup(node)) {
-          return [name, Object.freeze({ fields: copyFields(node.fields, flatFields, path) })]
+          return [
+            name,
+            Object.freeze({ fields: copyFields(node.fields, flatFields, fieldArrays, path) })
+          ]
+        }
+        if (isFieldArray(node)) {
+          const itemPath = `${path}[]`
+          const arrayFields = copyFields(node.array, flatFields, fieldArrays, itemPath)
+          fieldArrays[path] = getInitialValues(arrayFields)
+          return [name, Object.freeze({ array: arrayFields })]
         }
 
         const field = copyField(node)
@@ -48,7 +63,11 @@ function getInitialValues(fields: FieldsDefinition): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(fields).map(([name, node]) => [
       name,
-      isFieldGroup(node) ? getInitialValues(node.fields) : node.initialValue
+      isFieldGroup(node)
+        ? getInitialValues(node.fields)
+        : isFieldArray(node)
+          ? []
+          : node.initialValue
     ])
   )
 }
@@ -75,6 +94,7 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   definition: FormDefinition<Fields, Output>
   initialValues: FormValues<Fields>
   fieldDefinitions: Readonly<Record<string, FieldDefinition>>
+  fieldArrays: Readonly<Record<string, Record<string, unknown>>>
 } {
   const validateOn = definition.validateOn
 
@@ -90,7 +110,8 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   }
 
   const fieldDefinitions: Record<string, FieldDefinition> = {}
-  const fields = copyFields(definition.fields, fieldDefinitions) as Fields
+  const fieldArrays: Record<string, Record<string, unknown>> = {}
+  const fields = copyFields(definition.fields, fieldDefinitions, fieldArrays) as Fields
   const fieldVisibility = definition.fieldVisibility
 
   if (fieldVisibility) {
@@ -113,5 +134,10 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
 
   const initialValues = getInitialValues(fields) as FormValues<Fields>
 
-  return { definition: snapshot, initialValues, fieldDefinitions: Object.freeze(fieldDefinitions) }
+  return {
+    definition: snapshot,
+    initialValues,
+    fieldDefinitions: Object.freeze(fieldDefinitions),
+    fieldArrays: Object.freeze(fieldArrays)
+  }
 }

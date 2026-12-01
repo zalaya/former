@@ -15,6 +15,7 @@
   "scripts": {
     "build": "bun --bun run tsdown --config-loader native",
     "test": "vitest run",
+    "benchmark": "bun run benchmarks/form.bench.ts",
     "test:providers": "vitest run tests/validation/providers.test.ts",
     "typecheck": "tsc --noEmit"
   },

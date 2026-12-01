@@ -1,4 +1,6 @@
 import type {
+  FieldArrayAtPath,
+  FieldArrayPath,
   FieldAtPath,
   FieldDefinition,
   FieldPath,
@@ -52,9 +54,23 @@ export type FieldUpdate<Fields extends FieldsDefinition> = {
 export type FormValuesUpdate<Values> = {
   [Name in keyof Values]?: Values[Name] extends FieldValue
     ? Values[Name]
-    : Values[Name] extends object
-      ? FormValuesUpdate<Values[Name]>
-      : Values[Name]
+    : Values[Name] extends readonly unknown[]
+      ? Values[Name]
+      : Values[Name] extends object
+        ? FormValuesUpdate<Values[Name]>
+        : Values[Name]
+}
+
+export interface FieldArrayItemState {
+  readonly id: string
+  readonly index: number
+}
+
+export interface FieldArrayController<Item, Output> {
+  readonly items: readonly FieldArrayItemState[]
+  append(value?: Item): Promise<ValidationOutcome<Output> | undefined>
+  remove(id: string): Promise<ValidationOutcome<Output> | undefined>
+  move(id: string, index: number): Promise<ValidationOutcome<Output> | undefined>
 }
 
 export interface FormSnapshot<Values> extends FormState<Values> {
@@ -104,6 +120,9 @@ export interface FormInstance<Fields extends FieldsDefinition, Output = FormValu
   field<Name extends FieldPath<FormValues<Fields>>>(
     name: Name
   ): FieldController<PathValue<FormValues<Fields>, Name>, Output, FieldAtPath<Fields, Name>>
+  array<Name extends FieldArrayPath<Fields>>(
+    name: Name
+  ): FieldArrayController<FieldArrayAtPath<Fields, Name>[number], Output>
   touch<Name extends FieldPath<FormValues<Fields>>>(name: Name): void
   blur<Name extends FieldPath<FormValues<Fields>>>(
     name: Name

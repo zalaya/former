@@ -6,7 +6,8 @@ const definition = defineForm({
   fields: {
     email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
     password: { initialValue: '', label: 'Password' },
-    profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } }
+    profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } },
+    contacts: { array: { email: { initialValue: '' } } }
   },
   fieldVisibility: {
     password: (values) => values.email.includes('@')
@@ -29,13 +30,15 @@ const definition = defineForm({
 
 export function MediumForm() {
   const form = useForm(definition)
+  const contacts = form.array('contacts')
   const [message, setMessage] = useState('')
 
   async function loadExample() {
     await form.initialize(async () => ({
       email: 'ada@example.com',
       password: 'password123',
-      profile: { nickname: '' }
+      profile: { nickname: '' },
+      contacts: []
     }))
   }
 
@@ -72,6 +75,26 @@ export function MediumForm() {
           </>
         )}
       </Field>
+      <h3>Additional contacts</h3>
+      {contacts.items.map(({ id, index }) => (
+        <div key={id}>
+          <Field form={form} name={`contacts[${index}].email`}>
+            {({ inputProps, error, errorProps }) => (
+              <>
+                <label htmlFor={inputProps.id}>Contact email</label>
+                <input type='email' {...inputProps} />
+                {error && <p {...errorProps}>{error}</p>}
+              </>
+            )}
+          </Field>
+          <button type='button' onClick={() => contacts.remove(id)}>
+            Remove contact
+          </button>
+        </div>
+      ))}
+      <button type='button' onClick={() => contacts.append()}>
+        Add contact
+      </button>
       <Field form={form} name='password'>
         {({ field, inputProps, error, errorProps }) =>
           field.state.visible && (
