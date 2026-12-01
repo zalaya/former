@@ -18,6 +18,7 @@ export type {
   FormInstance,
   FormSnapshot,
   FormState,
+  InitializationState,
   ServerErrorInput,
   ServerErrors,
   SubmissionOutcome,

@@ -48,7 +48,13 @@ export type FieldUpdate<Fields extends FieldsDefinition> = {
 export interface FormSnapshot<Values> extends FormState<Values> {
   readonly validation: ValidationState<Values>
   readonly serverErrors: ServerErrors<Values>
+  readonly initialization: InitializationState
   readonly submission: SubmissionState
+}
+
+export interface InitializationState {
+  readonly status: 'idle' | 'loading' | 'ready' | 'error'
+  readonly error: unknown
 }
 
 export interface ServerErrors<Values> {
@@ -89,6 +95,9 @@ export interface FormInstance<Fields extends FieldsDefinition, Output = FormValu
   clearServerErrors(name?: keyof Fields): void
   validate(): Promise<ValidationOutcome<Output>>
   submit(handler: SubmitHandler<Output>): Promise<SubmissionOutcome>
+  initialize(
+    loader: () => FormValues<Fields> | Promise<FormValues<Fields>>
+  ): Promise<{ readonly status: 'initialized' } | { readonly status: 'stale' }>
   reset(): void
   subscribe(listener: (state: FormSnapshot<FormValues<Fields>>) => void): () => void
 }

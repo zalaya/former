@@ -5,6 +5,7 @@ import { createSubscriptions } from '@/form/subscriptions'
 import type {
   FormInstance,
   FormSnapshot,
+  InitializationState,
   ServerErrorInput,
   ServerErrors,
   SubmissionOutcome,
@@ -26,7 +27,12 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     formErrors: Object.freeze([])
   })
   let submissionState: SubmissionState = Object.freeze({ status: 'idle' })
+  let initializationState: InitializationState = Object.freeze({
+    status: 'idle',
+    error: undefined
+  })
   let submissionRevision = 0
+  let initializationRevision = 0
   let cachedSnapshot: FormSnapshot<FormValues<Fields>> | undefined
 
   function getState(): FormSnapshot<FormValues<Fields>> {
@@ -38,6 +44,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
       cachedSnapshot.fields === formState.fields &&
       cachedSnapshot.validation === validationState &&
       cachedSnapshot.serverErrors === serverErrors &&
+      cachedSnapshot.initialization === initializationState &&
       cachedSnapshot.submission === submissionState
     ) {
       return cachedSnapshot
@@ -47,6 +54,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
       ...formState,
       validation: validationState,
       serverErrors,
+      initialization: initializationState,
       submission: submissionState
     })
     return cachedSnapshot
@@ -144,6 +152,37 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     return { status: 'submitted' }
   }
 
+  async function initialize(
+    loader: () => FormValues<Fields> | Promise<FormValues<Fields>>
+  ): Promise<{ readonly status: 'initialized' } | { readonly status: 'stale' }> {
+    const current = ++initializationRevision
+    validation.invalidate()
+    invalidateSubmission()
+    removeServerErrors()
+    initializationState = Object.freeze({ status: 'loading', error: undefined })
+    subscriptions.notify(getState())
+
+    let values: FormValues<Fields>
+
+    try {
+      values = await loader()
+    } catch (error) {
+      if (current !== initializationRevision) return { status: 'stale' }
+
+      initializationState = Object.freeze({ status: 'error', error })
+      subscriptions.notify(getState())
+      throw error
+    }
+
+    if (current !== initializationRevision) return { status: 'stale' }
+
+    state.replaceInitialValues(values)
+    initializationState = Object.freeze({ status: 'ready', error: undefined })
+    subscriptions.notify(getState())
+
+    return { status: 'initialized' }
+  }
+
   function publishChange(changed: boolean): Promise<ValidationOutcome<Output> | undefined> {
     if (!changed) return Promise.resolve(undefined)
 
@@ -226,6 +265,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     setServerErrors,
     clearServerErrors,
     submit,
+    initialize,
     setValue(name, value) {
       return publishChange(state.setValue(name, value))
     },
@@ -266,8 +306,14 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
       }
     },
     reset() {
+      initializationRevision++
+      const initializationChanged =
+        initializationState.status === 'loading' || initializationState.status === 'error'
+      if (initializationChanged) {
+        initializationState = Object.freeze({ status: 'idle', error: undefined })
+      }
       const hadServerErrors = removeServerErrors()
-      invalidateAndNotify(state.reset() || hadServerErrors)
+      invalidateAndNotify(state.reset() || hadServerErrors || initializationChanged)
     },
     touch(name) {
       if (state.touch(name)) subscriptions.notify(getState())

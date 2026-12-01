@@ -19,7 +19,8 @@ export function createFormStore<Fields extends FieldsDefinition>(
   initialValues: FormValues<Fields>,
   visibility: FieldVisibility<Fields> | undefined
 ) {
-  let values: FormValues<Fields> = { ...initialValues }
+  let baseValues: FormValues<Fields> = { ...initialValues }
+  let values: FormValues<Fields> = { ...baseValues }
   let valuesSnapshot: Readonly<FormValues<Fields>> = Object.freeze({ ...values })
   let dirty = false
   let touched: Partial<Record<keyof Fields, boolean>> = {}
@@ -35,7 +36,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
           name,
           Object.freeze({
             touched: touched[name as keyof Fields] === true,
-            dirty: !Object.is(values[name as keyof Fields], initialValues[name as keyof Fields]),
+            dirty: !Object.is(values[name as keyof Fields], baseValues[name as keyof Fields]),
             visible: visibility?.[name as keyof Fields]?.(currentValues) ?? true
           })
         ])
@@ -50,7 +51,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function updateSnapshot(): void {
-    dirty = hasChanges<FormValues<Fields>>(initialValues, values)
+    dirty = hasChanges<FormValues<Fields>>(baseValues, values)
     valuesSnapshot = Object.freeze({ ...values })
     fieldStates = createFieldStates()
   }
@@ -119,7 +120,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function reset(): boolean {
-    const valuesChanged = setValues(initialValues)
+    const valuesChanged = setValues(baseValues)
     if (Reflect.ownKeys(touched).length === 0) return valuesChanged
 
     touched = {}
@@ -128,5 +129,27 @@ export function createFormStore<Fields extends FieldsDefinition>(
     return true
   }
 
-  return { getValue, getValues, getState, setValue, setValues, touch, touchAll, reset }
+  function replaceInitialValues(nextValues: FormValues<Fields>): void {
+    const copiedValues = { ...nextValues }
+    for (const name of Object.keys(fields)) {
+      assertValue(getField(name), copiedValues[name as keyof Fields])
+    }
+
+    baseValues = copiedValues
+    values = { ...copiedValues }
+    touched = {}
+    updateSnapshot()
+  }
+
+  return {
+    getValue,
+    getValues,
+    getState,
+    setValue,
+    setValues,
+    touch,
+    touchAll,
+    reset,
+    replaceInitialValues
+  }
 }

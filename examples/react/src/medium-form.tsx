@@ -30,6 +30,13 @@ export function MediumForm() {
   const form = useForm(definition)
   const [message, setMessage] = useState('')
 
+  async function loadExample() {
+    await form.initialize(async () => ({
+      email: 'ada@example.com',
+      password: 'password123'
+    }))
+  }
+
   async function login() {
     const result = await form.submit(async (values) => {
       if (values.email.endsWith('@taken.test')) {
@@ -77,6 +84,9 @@ export function MediumForm() {
         disabled={form.state.submission.status === 'submitting'}
       >
         {form.state.submission.status === 'submitting' ? 'Signing in…' : 'Log in'}
+      </button>
+      <button type='button' onClick={loadExample}>
+        {form.state.initialization.status === 'loading' ? 'Loading…' : 'Load example values'}
       </button>
       <p>{message}</p>
     </section>

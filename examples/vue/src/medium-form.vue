@@ -31,6 +31,13 @@ const form = useForm(
 const state = form.state
 const message = ref('')
 
+async function loadExample() {
+  await form.initialize(async () => ({
+    email: 'ada@example.com',
+    password: 'password123'
+  }))
+}
+
 async function login() {
   const result = await form.submit(async (values) => {
     if (values.email.endsWith('@taken.test')) {
@@ -63,6 +70,9 @@ async function login() {
     <p v-for="error in state.serverErrors.formErrors" :key="error" role="alert">{{ error }}</p>
     <button type="button" :disabled="state.submission.status === 'submitting'" @click="login">
       {{ state.submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
+    </button>
+    <button type="button" @click="loadExample">
+      {{ state.initialization.status === 'loading' ? 'Loading…' : 'Load example values' }}
     </button>
     <p>{{ message }}</p>
   </section>

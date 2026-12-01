@@ -49,6 +49,9 @@ import { defineForm } from '@former/engine'
       >
         {{ form.state().submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
       </button>
+      <button type="button" (click)="loadExample()">
+        {{ form.state().initialization.status === 'loading' ? 'Loading…' : 'Load example values' }}
+      </button>
       <p>{{ message() }}</p>
     </section>
   `
@@ -82,6 +85,13 @@ export class MediumForm {
   readonly message = signal('')
   readonly email = injectField(this.form, 'email')
   readonly password = injectField(this.form, 'password')
+
+  async loadExample(): Promise<void> {
+    await this.form.initialize(async () => ({
+      email: 'ada@example.com',
+      password: 'password123'
+    }))
+  }
 
   async login(): Promise<void> {
     const result = await this.form.submit(async (values) => {

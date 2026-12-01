@@ -260,6 +260,75 @@ describe('form state', () => {
     })
   })
 
+  it('initializes asynchronously, replaces edits, and uses loaded values as the reset baseline', async () => {
+    let resolve!: (values: { email: string }) => void
+    const form = createForm({ fields: { email: { initialValue: 'default' } } })
+    const snapshots: string[] = []
+    form.subscribe((snapshot) => snapshots.push(snapshot.initialization.status))
+
+    const pending = form.initialize(
+      () =>
+        new Promise<{ email: string }>((done) => {
+          resolve = done
+        })
+    )
+    expect(form.getState().initialization.status).toBe('loading')
+    await form.setValue('email', 'edited while loading')
+    resolve({ email: 'loaded' })
+
+    await expect(pending).resolves.toEqual({ status: 'initialized' })
+    expect(form.getValues()).toEqual({ email: 'loaded' })
+    expect(form.getState().initialization.status).toBe('ready')
+
+    await form.setValue('email', 'changed after load')
+    form.reset()
+    expect(form.getValues()).toEqual({ email: 'loaded' })
+    expect(snapshots).toContain('loading')
+    expect(snapshots).toContain('ready')
+  })
+
+  it('retains existing values and exposes loader errors', async () => {
+    const loaderError = new Error('load failed')
+    const form = createForm({ fields: { email: { initialValue: 'default' } } })
+
+    await expect(form.initialize(() => Promise.reject(loaderError))).rejects.toBe(loaderError)
+    expect(form.getValue('email')).toBe('default')
+    expect(form.getState().initialization).toEqual({
+      status: 'error',
+      error: loaderError
+    })
+  })
+
+  it('ignores stale initialization results and cancels pending initialization on reset', async () => {
+    let resolveFirst!: (values: { email: string }) => void
+    const form = createForm({ fields: { email: { initialValue: 'default' } } })
+    const first = form.initialize(
+      () =>
+        new Promise<{ email: string }>((resolve) => {
+          resolveFirst = resolve
+        })
+    )
+    await expect(form.initialize(() => ({ email: 'latest' }))).resolves.toEqual({
+      status: 'initialized'
+    })
+    resolveFirst({ email: 'stale' })
+    await expect(first).resolves.toEqual({ status: 'stale' })
+    expect(form.getValue('email')).toBe('latest')
+
+    let resolvePending!: (values: { email: string }) => void
+    const pending = form.initialize(
+      () =>
+        new Promise<{ email: string }>((resolve) => {
+          resolvePending = resolve
+        })
+    )
+    form.reset()
+    resolvePending({ email: 'ignored' })
+    await expect(pending).resolves.toEqual({ status: 'stale' })
+    expect(form.getValue('email')).toBe('latest')
+    expect(form.getState().initialization.status).toBe('idle')
+  })
+
   it('marks a field touched on blur without validating by default', async () => {
     const form = createForm({ fields: { email: { initialValue: '' } } })
 
