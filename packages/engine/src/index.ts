@@ -3,6 +3,7 @@ export type {
   FieldDefinition,
   FieldsDefinition,
   FieldValue,
+  FieldVisibility,
   FormDefinition,
   FormValues,
   ValidationTrigger
@@ -17,6 +18,8 @@ export type {
   FormInstance,
   FormSnapshot,
   FormState,
+  ServerErrorInput,
+  ServerErrors,
   SubmissionOutcome,
   SubmissionState,
   SubmitHandler

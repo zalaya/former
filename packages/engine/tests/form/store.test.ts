@@ -10,18 +10,38 @@ describe('form state', () => {
       }
     })
 
-    expect(form.getState().fields.firstName).toEqual({ touched: false, dirty: false })
+    expect(form.getState().fields.firstName).toEqual({
+      touched: false,
+      dirty: false,
+      visible: true
+    })
     form.setValue('firstName', 'Ada')
     form.touch('lastName')
 
-    expect(form.getState().fields.firstName).toEqual({ touched: false, dirty: true })
-    expect(form.getState().fields.lastName).toEqual({ touched: true, dirty: false })
+    expect(form.getState().fields.firstName).toEqual({
+      touched: false,
+      dirty: true,
+      visible: true
+    })
+    expect(form.getState().fields.lastName).toEqual({
+      touched: true,
+      dirty: false,
+      visible: true
+    })
     expect(form.getState().dirty).toBe(true)
 
     form.reset()
 
-    expect(form.getState().fields.firstName).toEqual({ touched: false, dirty: false })
-    expect(form.getState().fields.lastName).toEqual({ touched: false, dirty: false })
+    expect(form.getState().fields.firstName).toEqual({
+      touched: false,
+      dirty: false,
+      visible: true
+    })
+    expect(form.getState().fields.lastName).toEqual({
+      touched: false,
+      dirty: false,
+      visible: true
+    })
   })
 
   it('validates the full form on blur only when enabled', async () => {
@@ -174,6 +194,70 @@ describe('form state', () => {
     expect(validations).toBe(0)
     await form.setValues({})
     expect(validations).toBe(0)
+  })
+
+  it('updates field visibility from current values without dropping field state', async () => {
+    const form = createForm({
+      fields: {
+        accountType: { initialValue: 'personal', allowedValues: ['personal', 'business'] },
+        company: { initialValue: '' }
+      },
+      fieldVisibility: {
+        company: (values) => values.accountType === 'business'
+      }
+    })
+
+    form.touch('company')
+    await form.setValue('company', 'Former')
+    expect(form.getState().fields.company).toEqual({
+      touched: true,
+      dirty: true,
+      visible: false
+    })
+
+    await form.setValue('accountType', 'business')
+    expect(form.getState().fields.company.visible).toBe(true)
+    expect(form.getValue('company')).toBe('Former')
+
+    await form.setValue('accountType', 'personal')
+    expect(form.getState().fields.company).toEqual({
+      touched: true,
+      dirty: true,
+      visible: false
+    })
+  })
+
+  it('keeps server errors separate and clears them after any value change', async () => {
+    const form = createForm({
+      fields: { email: { initialValue: '' }, password: { initialValue: '' } }
+    })
+
+    form.setServerErrors({
+      fieldErrors: { email: ['Already registered'] },
+      formErrors: ['Try again later']
+    })
+
+    expect(form.getState().validation.fieldErrors).toEqual({})
+    expect(form.getState().serverErrors).toEqual({
+      fieldErrors: { email: ['Already registered'] },
+      formErrors: ['Try again later']
+    })
+    expect(form.field('email').state.serverError).toBe('Already registered')
+    expect(form.field('email').state.showError).toBe(true)
+
+    form.clearServerErrors('email')
+    expect(form.getState().serverErrors.fieldErrors).toEqual({})
+    expect(form.getState().serverErrors.formErrors).toEqual(['Try again later'])
+
+    form.setServerErrors({
+      fieldErrors: { email: ['Already registered'] },
+      formErrors: ['Try again later']
+    })
+    await form.setValue('password', 'secret')
+    expect(form.getState().serverErrors).toEqual({
+      fieldErrors: {},
+      formErrors: []
+    })
   })
 
   it('marks a field touched on blur without validating by default', async () => {

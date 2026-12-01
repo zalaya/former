@@ -23,6 +23,7 @@ import { defineForm } from '@former/engine'
       @if (email.error()) {
         <p [id]="email.errorProps.id" role="alert">{{ email.error() }}</p>
       }
+      @if (password.state().visible) {
       <label [for]="password.id">Password</label>
         <input
           type="password"
@@ -36,6 +37,10 @@ import { defineForm } from '@former/engine'
         />
       @if (password.error()) {
         <p [id]="password.errorProps.id" role="alert">{{ password.error() }}</p>
+      }
+      }
+      @for (error of form.state().serverErrors.formErrors; track error) {
+        <p role="alert">{{ error }}</p>
       }
       <button
         type="button"
@@ -55,6 +60,9 @@ export class MediumForm {
         email: { initialValue: '' },
         password: { initialValue: '' }
       },
+      fieldVisibility: {
+        password: (values) => values.email.includes('@')
+      },
       validateOn: ['blur'],
       validation(values) {
         const issues = []
@@ -63,7 +71,7 @@ export class MediumForm {
           issues.push({ message: 'Enter a valid email address', path: [{ key: 'email' }] })
         }
 
-        if (values.password.length < 8) {
+        if (values.email.includes('@') && values.password.length < 8) {
           issues.push({ message: 'Use at least 8 characters', path: [{ key: 'password' }] })
         }
 
@@ -77,6 +85,13 @@ export class MediumForm {
 
   async login(): Promise<void> {
     const result = await this.form.submit(async (values) => {
+      if (values.email.endsWith('@taken.test')) {
+        this.form.setServerErrors({
+          fieldErrors: { email: ['This email is already registered'] }
+        })
+        return
+      }
+
       this.message.set(`Ready to log in as ${values.email}`)
     })
     if (result.status === 'invalid') this.message.set('')

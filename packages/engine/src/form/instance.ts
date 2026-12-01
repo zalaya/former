@@ -5,6 +5,8 @@ import { createSubscriptions } from '@/form/subscriptions'
 import type {
   FormInstance,
   FormSnapshot,
+  ServerErrorInput,
+  ServerErrors,
   SubmissionOutcome,
   SubmissionState,
   SubmitHandler
@@ -18,7 +20,11 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
   const prepared = prepareDefinition(definition)
   const snapshot = prepared.definition
   const subscriptions = createSubscriptions<FormSnapshot<FormValues<Fields>>>()
-  const state = createFormStore(snapshot.fields, prepared.initialValues)
+  const state = createFormStore(snapshot.fields, prepared.initialValues, snapshot.fieldVisibility)
+  let serverErrors: ServerErrors<FormValues<Fields>> = Object.freeze({
+    fieldErrors: Object.freeze({}),
+    formErrors: Object.freeze([])
+  })
   let submissionState: SubmissionState = Object.freeze({ status: 'idle' })
   let submissionRevision = 0
   let cachedSnapshot: FormSnapshot<FormValues<Fields>> | undefined
@@ -31,6 +37,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
       cachedSnapshot?.values === formState.values &&
       cachedSnapshot.fields === formState.fields &&
       cachedSnapshot.validation === validationState &&
+      cachedSnapshot.serverErrors === serverErrors &&
       cachedSnapshot.submission === submissionState
     ) {
       return cachedSnapshot
@@ -39,6 +46,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     cachedSnapshot = Object.freeze({
       ...formState,
       validation: validationState,
+      serverErrors,
       submission: submissionState
     })
     return cachedSnapshot
@@ -139,11 +147,56 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
   function publishChange(changed: boolean): Promise<ValidationOutcome<Output> | undefined> {
     if (!changed) return Promise.resolve(undefined)
 
+    removeServerErrors()
     invalidateAndNotify(true)
 
     if (!snapshot.validateOn?.includes('change')) return Promise.resolve(undefined)
 
     return validation.validate(state.getValues())
+  }
+
+  function setServerErrors(errors: ServerErrorInput<FormValues<Fields>>): void {
+    const fieldErrors = Object.fromEntries(
+      Object.entries(errors.fieldErrors ?? {}).map(([name, messages]) => {
+        if (!Object.hasOwn(snapshot.fields, name)) {
+          throw new Error(`Unknown field: ${name}`)
+        }
+        return [name, Object.freeze([...(messages ?? [])])]
+      })
+    ) as ServerErrors<FormValues<Fields>>['fieldErrors']
+    serverErrors = Object.freeze({
+      fieldErrors: Object.freeze(fieldErrors),
+      formErrors: Object.freeze([...(errors.formErrors ?? [])])
+    })
+    subscriptions.notify(getState())
+  }
+
+  function removeServerErrors(name?: keyof Fields): boolean {
+    const hadErrors =
+      name === undefined
+        ? Object.keys(serverErrors.fieldErrors).length > 0 || serverErrors.formErrors.length > 0
+        : Object.hasOwn(serverErrors.fieldErrors, name)
+    if (!hadErrors) return false
+
+    if (name !== undefined) {
+      const fieldErrors = { ...serverErrors.fieldErrors }
+      delete fieldErrors[name]
+      serverErrors = Object.freeze({
+        fieldErrors: Object.freeze(fieldErrors),
+        formErrors: serverErrors.formErrors
+      })
+    } else {
+      serverErrors = Object.freeze({
+        fieldErrors: Object.freeze({}),
+        formErrors: Object.freeze([])
+      })
+    }
+
+    return true
+  }
+
+  function clearServerErrors(name?: keyof Fields): void {
+    if (removeServerErrors(name)) subscriptions.notify(getState())
   }
 
   async function blur<Name extends keyof Fields>(
@@ -170,6 +223,8 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     getState,
     validate: () => validation.validate(state.getValues()),
     validateField,
+    setServerErrors,
+    clearServerErrors,
     submit,
     setValue(name, value) {
       return publishChange(state.setValue(name, value))
@@ -188,10 +243,15 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
           return Object.freeze({
             ...fieldState,
             value: formState.values[name],
-            errors,
-            error: errors[0],
-            invalid: errors.length > 0,
-            showError: fieldState.touched && errors.length > 0
+            errors: Object.freeze([...errors, ...(formState.serverErrors.fieldErrors[name] ?? [])]),
+            serverErrors: formState.serverErrors.fieldErrors[name] ?? [],
+            error: errors[0] ?? formState.serverErrors.fieldErrors[name]?.[0],
+            serverError: formState.serverErrors.fieldErrors[name]?.[0],
+            invalid:
+              errors.length > 0 || (formState.serverErrors.fieldErrors[name]?.length ?? 0) > 0,
+            showError:
+              (fieldState.touched && errors.length > 0) ||
+              (formState.serverErrors.fieldErrors[name]?.length ?? 0) > 0
           })
         },
         setValue(value) {
@@ -206,7 +266,8 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
       }
     },
     reset() {
-      invalidateAndNotify(state.reset())
+      const hadServerErrors = removeServerErrors()
+      invalidateAndNotify(state.reset() || hadServerErrors)
     },
     touch(name) {
       if (state.touch(name)) subscriptions.notify(getState())

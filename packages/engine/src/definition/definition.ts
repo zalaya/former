@@ -56,6 +56,10 @@ export type FormValues<Fields extends FieldsDefinition> = {
   -readonly [Name in keyof Fields]: FieldInput<Fields[Name]>
 }
 
+export type FieldVisibility<Fields extends FieldsDefinition> = Partial<{
+  readonly [Name in keyof Fields]: (values: Readonly<FormValues<Fields>>) => boolean
+}>
+
 type DefinitionFields<Fields extends FieldsDefinition> = Fields & {
   readonly [Name in keyof Fields]: {
     readonly initialValue: FieldInput<Fields[Name]>
@@ -68,6 +72,7 @@ export interface FormDefinition<
 > {
   readonly fields: Fields
   readonly validation?: Validator<FormValues<Fields>, Output>
+  readonly fieldVisibility?: FieldVisibility<Fields>
   readonly validateOn?: readonly ValidationTrigger[]
   readonly validateOnBlur?: boolean
 }
@@ -75,6 +80,7 @@ export interface FormDefinition<
 interface FunctionDefinition<Fields extends FieldsDefinition, Output> {
   readonly fields: Fields & DefinitionFields<NoInfer<Fields>>
   readonly validation?: ValidationFunction<NoInfer<FormValues<Fields>>, Output>
+  readonly fieldVisibility?: FieldVisibility<NoInfer<Fields>>
   readonly validateOn?: readonly ValidationTrigger[]
   readonly validateOnBlur?: boolean
 }
@@ -83,6 +89,7 @@ interface SchemaDefinition<Fields extends FieldsDefinition, Schema extends Stand
   readonly fields: Fields & DefinitionFields<NoInfer<Fields>>
   readonly validation: Schema &
     (FormValues<Fields> extends StandardSchemaV1.InferInput<Schema> ? unknown : never)
+  readonly fieldVisibility?: FieldVisibility<NoInfer<Fields>>
   readonly validateOn?: readonly ValidationTrigger[]
   readonly validateOnBlur?: boolean
 }

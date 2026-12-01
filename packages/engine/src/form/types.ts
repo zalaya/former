@@ -15,12 +15,15 @@ export interface FormState<Values> {
 export interface FieldState {
   readonly touched: boolean
   readonly dirty: boolean
+  readonly visible: boolean
 }
 
 export interface FieldControllerState<Value> extends FieldState {
   readonly value: Value
   readonly errors: readonly string[]
+  readonly serverErrors: readonly string[]
   readonly error: string | undefined
+  readonly serverError: string | undefined
   readonly invalid: boolean
   readonly showError: boolean
 }
@@ -44,7 +47,18 @@ export type FieldUpdate<Fields extends FieldsDefinition> = {
 
 export interface FormSnapshot<Values> extends FormState<Values> {
   readonly validation: ValidationState<Values>
+  readonly serverErrors: ServerErrors<Values>
   readonly submission: SubmissionState
+}
+
+export interface ServerErrors<Values> {
+  readonly fieldErrors: Readonly<Partial<Record<keyof Values, readonly string[]>>>
+  readonly formErrors: readonly string[]
+}
+
+export interface ServerErrorInput<Values> {
+  readonly fieldErrors?: Readonly<Partial<Record<keyof Values, readonly string[]>>>
+  readonly formErrors?: readonly string[]
 }
 
 export interface SubmissionState {
@@ -71,6 +85,8 @@ export interface FormInstance<Fields extends FieldsDefinition, Output = FormValu
   touch<Name extends keyof Fields>(name: Name): void
   blur<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output> | undefined>
   validateField<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output>>
+  setServerErrors(errors: ServerErrorInput<FormValues<Fields>>): void
+  clearServerErrors(name?: keyof Fields): void
   validate(): Promise<ValidationOutcome<Output>>
   submit(handler: SubmitHandler<Output>): Promise<SubmissionOutcome>
   reset(): void

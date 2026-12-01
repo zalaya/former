@@ -1,6 +1,7 @@
 import type {
   FieldDefinition,
   FieldsDefinition,
+  FieldVisibility,
   FormDefinition,
   FormValues,
   ValidationTrigger
@@ -49,6 +50,16 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
     }
   }
 
+  const fieldVisibility = definition.fieldVisibility
+
+  if (fieldVisibility) {
+    for (const [name, predicate] of Object.entries(fieldVisibility)) {
+      if (!Object.hasOwn(definition.fields, name) || typeof predicate !== 'function') {
+        throw new TypeError(`Invalid visibility rule for field: ${name}`)
+      }
+    }
+  }
+
   const fields = Object.fromEntries(
     Object.entries(definition.fields).map(([name, field]) => [name, copyField(field)])
   ) as Fields
@@ -56,6 +67,9 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   const snapshot = Object.freeze({
     ...definition,
     fields: Object.freeze(fields),
+    ...(fieldVisibility && {
+      fieldVisibility: Object.freeze({ ...fieldVisibility }) as FieldVisibility<Fields>
+    }),
     ...(validateOn && { validateOn: Object.freeze([...validateOn]) }),
     ...(definition.validation && { validation: copyValidator(definition.validation) })
   })

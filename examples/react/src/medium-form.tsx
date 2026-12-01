@@ -7,6 +7,9 @@ const definition = defineForm({
     email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
     password: { initialValue: '', label: 'Password' }
   },
+  fieldVisibility: {
+    password: (values) => values.email.includes('@')
+  },
   validateOn: ['blur'],
   validation(values) {
     const issues = []
@@ -15,7 +18,7 @@ const definition = defineForm({
       issues.push({ message: 'Enter a valid email address', path: [{ key: 'email' }] })
     }
 
-    if (values.password.length < 8) {
+    if (values.email.includes('@') && values.password.length < 8) {
       issues.push({ message: 'Use at least 8 characters', path: [{ key: 'password' }] })
     }
 
@@ -29,6 +32,11 @@ export function MediumForm() {
 
   async function login() {
     const result = await form.submit(async (values) => {
+      if (values.email.endsWith('@taken.test')) {
+        form.setServerErrors({ fieldErrors: { email: ['This email is already registered'] } })
+        return
+      }
+
       setMessage(`Ready to log in as ${values.email}`)
     })
     if (result.status === 'invalid') setMessage('')
@@ -48,14 +56,21 @@ export function MediumForm() {
         )}
       </Field>
       <Field form={form} name='password'>
-        {({ inputProps, error, errorProps }) => (
-          <>
-            <label htmlFor={inputProps.id}>Password</label>
-            <input type='password' {...inputProps} />
-            {error && <p {...errorProps}>{error}</p>}
-          </>
-        )}
+        {({ field, inputProps, error, errorProps }) =>
+          field.state.visible && (
+            <>
+              <label htmlFor={inputProps.id}>Password</label>
+              <input type='password' {...inputProps} />
+              {error && <p {...errorProps}>{error}</p>}
+            </>
+          )
+        }
       </Field>
+      {form.state.serverErrors.formErrors.map((error) => (
+        <p key={error} role='alert'>
+          {error}
+        </p>
+      ))}
       <button
         type='button'
         onClick={login}

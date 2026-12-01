@@ -1,4 +1,9 @@
-import type { FieldDefinition, FieldsDefinition, FormValues } from '@/definition/definition'
+import type {
+  FieldDefinition,
+  FieldsDefinition,
+  FieldVisibility,
+  FormValues
+} from '@/definition/definition'
 import { assertValue } from '@/definition/fields'
 import type { FormState } from '@/form/types'
 
@@ -11,7 +16,8 @@ function hasChanges<Values extends object>(values: Values, nextValues: Partial<V
 
 export function createFormStore<Fields extends FieldsDefinition>(
   fields: Fields,
-  initialValues: FormValues<Fields>
+  initialValues: FormValues<Fields>,
+  visibility: FieldVisibility<Fields> | undefined
 ) {
   let values: FormValues<Fields> = { ...initialValues }
   let valuesSnapshot: Readonly<FormValues<Fields>> = Object.freeze({ ...values })
@@ -21,13 +27,16 @@ export function createFormStore<Fields extends FieldsDefinition>(
   let fieldStates: FormState<FormValues<Fields>>['fields'] = createFieldStates()
 
   function createFieldStates(): FormState<FormValues<Fields>>['fields'] {
+    const currentValues = Object.freeze({ ...values })
+
     return Object.freeze(
       Object.fromEntries(
         Object.keys(fields).map((name) => [
           name,
           Object.freeze({
             touched: touched[name as keyof Fields] === true,
-            dirty: !Object.is(values[name as keyof Fields], initialValues[name as keyof Fields])
+            dirty: !Object.is(values[name as keyof Fields], initialValues[name as keyof Fields]),
+            visible: visibility?.[name as keyof Fields]?.(currentValues) ?? true
           })
         ])
       )

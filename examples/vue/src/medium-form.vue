@@ -9,6 +9,9 @@ const form = useForm(
       email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
       password: { initialValue: '', label: 'Password' }
     },
+    fieldVisibility: {
+      password: (values) => values.email.includes('@')
+    },
     validateOn: ['blur'],
     validation(values) {
       const issues = []
@@ -17,7 +20,7 @@ const form = useForm(
         issues.push({ message: 'Enter a valid email address', path: [{ key: 'email' }] })
       }
 
-      if (values.password.length < 8) {
+      if (values.email.includes('@') && values.password.length < 8) {
         issues.push({ message: 'Use at least 8 characters', path: [{ key: 'password' }] })
       }
 
@@ -30,6 +33,11 @@ const message = ref('')
 
 async function login() {
   const result = await form.submit(async (values) => {
+    if (values.email.endsWith('@taken.test')) {
+      form.setServerErrors({ fieldErrors: { email: ['This email is already registered'] } })
+      return
+    }
+
     message.value = `Ready to log in as ${values.email}`
   })
   if (result.status === 'invalid') message.value = ''
@@ -46,10 +54,13 @@ async function login() {
       <p v-if="error" v-bind="errorProps">{{ error }}</p>
     </Field>
     <Field :form="form" name="password" v-slot="{ state, inputProps, labelProps, error, errorProps }">
-      <label v-bind="labelProps">Password</label>
-      <input type="password" v-bind="inputProps" />
-      <p v-if="error" v-bind="errorProps">{{ error }}</p>
+      <template v-if="state.visible">
+        <label v-bind="labelProps">Password</label>
+        <input type="password" v-bind="inputProps" />
+        <p v-if="error" v-bind="errorProps">{{ error }}</p>
+      </template>
     </Field>
+    <p v-for="error in state.serverErrors.formErrors" :key="error" role="alert">{{ error }}</p>
     <button type="button" :disabled="state.submission.status === 'submitting'" @click="login">
       {{ state.submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
     </button>
