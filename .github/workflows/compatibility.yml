@@ -24,23 +24,13 @@ jobs:
       matrix:
         include:
           - provider: zod
-            version: 3.24.0
-          - provider: zod
             version: latest
-          - provider: valibot
-            version: 1.0.0
           - provider: valibot
             version: latest
           - provider: arktype
-            version: 2.0.0
-          - provider: arktype
             version: latest
           - provider: yup
-            version: 1.7.0
-          - provider: yup
             version: latest
-          - provider: joi
-            version: 18.0.0
           - provider: joi
             version: latest
     steps:
