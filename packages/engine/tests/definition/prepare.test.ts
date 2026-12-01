@@ -20,6 +20,34 @@ describe('prepared definitions', () => {
     )
   })
 
+  it('copies and freezes validation triggers', () => {
+    const validateOn: ('blur' | 'change')[] = ['change', 'blur']
+    const form = createForm({
+      fields: { value: { initialValue: '' } },
+      validateOn
+    })
+
+    validateOn.pop()
+
+    expect(form.definition.validateOn).toEqual(['change', 'blur'])
+    expect(Object.isFrozen(form.definition.validateOn)).toBe(true)
+  })
+
+  it('rejects duplicate or unsupported validation triggers at runtime', () => {
+    expect(() =>
+      createForm({
+        fields: { value: { initialValue: '' } },
+        validateOn: ['change', 'change']
+      })
+    ).toThrow('validateOn must contain unique blur or change triggers')
+    expect(() =>
+      createForm({
+        fields: { value: { initialValue: '' } },
+        validateOn: ['submit'] as never
+      })
+    ).toThrow('validateOn must contain unique blur or change triggers')
+  })
+
   it('keeps the schema validator captured when the form was prepared', async () => {
     type Input = { value: string }
     type Output = { normalized: string }

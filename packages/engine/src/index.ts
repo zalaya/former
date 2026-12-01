@@ -4,7 +4,8 @@ export type {
   FieldsDefinition,
   FieldValue,
   FormDefinition,
-  FormValues
+  FormValues,
+  ValidationTrigger
 } from '@/definition/definition'
 export { defineForm } from '@/definition/definition'
 export { createForm } from '@/form/instance'

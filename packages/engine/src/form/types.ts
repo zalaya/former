@@ -33,7 +33,7 @@ export interface FieldController<
   readonly name: string
   readonly definition: Definition
   readonly state: FieldControllerState<Value>
-  setValue(value: Value): void
+  setValue(value: Value): Promise<ValidationOutcome<Output> | undefined>
   touch(): void
   blur(): Promise<ValidationOutcome<Output> | undefined>
 }
@@ -63,13 +63,14 @@ export interface FormInstance<Fields extends FieldsDefinition, Output = FormValu
   getValue<Name extends keyof Fields>(name: Name): FormValues<Fields>[Name]
   getValues(): FormValues<Fields>
   getState(): FormSnapshot<FormValues<Fields>>
-  setValue(...update: FieldUpdate<Fields>): void
-  setValues(values: Partial<FormValues<Fields>>): void
+  setValue(...update: FieldUpdate<Fields>): Promise<ValidationOutcome<Output> | undefined>
+  setValues(values: Partial<FormValues<Fields>>): Promise<ValidationOutcome<Output> | undefined>
   field<Name extends keyof Fields>(
     name: Name
   ): FieldController<FormValues<Fields>[Name], Output, Fields[Name]>
   touch<Name extends keyof Fields>(name: Name): void
   blur<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output> | undefined>
+  validateField<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output>>
   validate(): Promise<ValidationOutcome<Output>>
   submit(handler: SubmitHandler<Output>): Promise<SubmissionOutcome>
   reset(): void

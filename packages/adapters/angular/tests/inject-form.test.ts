@@ -79,4 +79,26 @@ describe('injectForm', () => {
 
     injector.destroy()
   })
+
+  it('returns automatic validation outcomes from field setters', async () => {
+    const destroyRef = new TestDestroyRef()
+    const injector = Injector.create({
+      providers: [{ provide: DestroyRef, useValue: destroyRef }]
+    })
+    const form = runInInjectionContext(injector, () =>
+      injectForm({
+        fields: { name: { initialValue: '' } },
+        validateOn: ['change'],
+        validation: (values) => ({ value: values })
+      })
+    )
+    const field = runInInjectionContext(injector, () => injectField(form, 'name'))
+
+    await expect(field.setValue('Grace')).resolves.toEqual({
+      status: 'valid',
+      value: { name: 'Grace' }
+    })
+    expect(form.state().validation.status).toBe('valid')
+    injector.destroy()
+  })
 })

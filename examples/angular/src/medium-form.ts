@@ -55,7 +55,7 @@ export class MediumForm {
         email: { initialValue: '' },
         password: { initialValue: '' }
       },
-      validateOnBlur: true,
+      validateOn: ['blur'],
       validation(values) {
         const issues = []
 

@@ -7,7 +7,7 @@ const definition = defineForm({
     email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
     password: { initialValue: '', label: 'Password' }
   },
-  validateOnBlur: true,
+  validateOn: ['blur'],
   validation(values) {
     const issues = []
 

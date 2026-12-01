@@ -1,4 +1,4 @@
-name: Validation compatibility
+name: Compatibility
 
 on:
   pull_request:

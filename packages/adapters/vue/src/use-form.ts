@@ -5,7 +5,8 @@ import type {
   FormDefinition,
   FormInstance,
   FormSnapshot,
-  FormValues
+  FormValues,
+  ValidationOutcome
 } from '@former/engine'
 import { createForm } from '@former/engine'
 import type { ComputedRef, PropType, ShallowRef } from 'vue'
@@ -55,8 +56,8 @@ export interface VueFieldBinding<Value, Output> {
     readonly checked: boolean | undefined
     readonly 'aria-invalid': boolean | undefined
     readonly 'aria-describedby': string | undefined
-    readonly onInput: (event: unknown) => void
-    readonly onBlur: () => void
+    readonly onInput: (event: unknown) => Promise<ValidationOutcome<Output> | undefined>
+    readonly onBlur: () => Promise<ValidationOutcome<Output> | undefined>
   }>
   readonly labelProps: { readonly for: string }
   readonly descriptionProps: { readonly id: string } | undefined
@@ -87,26 +88,32 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
     'aria-describedby':
       [descriptionId, state.value.showError ? errorId : undefined].filter(Boolean).join(' ') ||
       undefined,
-    onInput(event: unknown) {
+    onInput(event: unknown): Promise<ValidationOutcome<Output> | undefined> {
       const target = (event as { target?: { value?: string; checked?: boolean } }).target
-      if (!target) return
+      if (!target) return Promise.resolve(undefined)
 
       if (field.definition.control === 'checkbox' || typeof field.state.value === 'boolean') {
-        field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
+        return field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
       } else if (field.definition.control === 'number') {
-        if (target.value === '' || target.value === undefined) return
+        if (target.value === '' || target.value === undefined) {
+          return Promise.resolve(undefined)
+        }
         const value = Number(target.value)
-        if (Number.isFinite(value)) field.setValue(value as FormValues<Fields>[Name])
+        if (Number.isFinite(value)) {
+          return field.setValue(value as FormValues<Fields>[Name])
+        }
+        return Promise.resolve(undefined)
       } else if (field.definition.control === 'select' && field.definition.allowedValues) {
         const value = field.definition.allowedValues.find((item) => String(item) === target.value)
-        if (value !== undefined) field.setValue(value as FormValues<Fields>[Name])
+        if (value !== undefined) {
+          return field.setValue(value as FormValues<Fields>[Name])
+        }
+        return Promise.resolve(undefined)
       } else {
-        field.setValue((target.value ?? '') as FormValues<Fields>[Name])
+        return field.setValue((target.value ?? '') as FormValues<Fields>[Name])
       }
     },
-    onBlur() {
-      void field.blur()
-    }
+    onBlur: () => field.blur()
   }))
 
   return {

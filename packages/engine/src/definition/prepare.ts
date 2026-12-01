@@ -2,7 +2,8 @@ import type {
   FieldDefinition,
   FieldsDefinition,
   FormDefinition,
-  FormValues
+  FormValues,
+  ValidationTrigger
 } from '@/definition/definition'
 import { assertFieldDefinition } from '@/definition/fields'
 import type { Validator } from '@/validation/types'
@@ -35,6 +36,19 @@ function copyValidator<Values extends object, Output>(
 export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   definition: FormDefinition<Fields, Output>
 ): { definition: FormDefinition<Fields, Output>; initialValues: FormValues<Fields> } {
+  const validateOn = definition.validateOn
+
+  if (validateOn) {
+    const validTriggers = new Set<ValidationTrigger>(['blur', 'change'])
+    if (
+      !Array.isArray(validateOn) ||
+      validateOn.some((trigger) => !validTriggers.has(trigger)) ||
+      new Set(validateOn).size !== validateOn.length
+    ) {
+      throw new TypeError('validateOn must contain unique blur or change triggers')
+    }
+  }
+
   const fields = Object.fromEntries(
     Object.entries(definition.fields).map(([name, field]) => [name, copyField(field)])
   ) as Fields
@@ -42,6 +56,7 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   const snapshot = Object.freeze({
     ...definition,
     fields: Object.freeze(fields),
+    ...(validateOn && { validateOn: Object.freeze([...validateOn]) }),
     ...(definition.validation && { validation: copyValidator(definition.validation) })
   })
 

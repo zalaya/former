@@ -80,7 +80,9 @@ describe('useForm', () => {
     expect(result.current.state.validation.status).toBe('invalid')
     expect(result.current.state.validation.fieldErrors.name).toEqual(['Required'])
 
-    act(() => result.current.setValue('name', 'Grace'))
+    await act(async () => {
+      await result.current.setValue('name', 'Grace')
+    })
 
     expect(result.current.state.values.name).toBe('Grace')
     expect(result.current.state.validation.status).toBe('idle')
@@ -91,13 +93,33 @@ describe('useForm', () => {
     expect(result.current.state.validation.status).toBe('valid')
   })
 
-  it('uses the initial definition for the lifetime of a mounted form', () => {
+  it('returns automatic validation outcomes from value setters', async () => {
+    const { result } = renderHook(() =>
+      useForm({
+        fields: { name: { initialValue: '' } },
+        validateOn: ['change'],
+        validation: (values) => ({ value: values })
+      })
+    )
+    let outcome!: Awaited<ReturnType<typeof result.current.setValue>>
+
+    await act(async () => {
+      outcome = await result.current.setValue('name', 'Ada')
+    })
+
+    expect(outcome).toEqual({ status: 'valid', value: { name: 'Ada' } })
+    expect(result.current.state.validation.status).toBe('valid')
+  })
+
+  it('uses the initial definition for the lifetime of a mounted form', async () => {
     const { result, rerender } = renderHook(
       ({ initialValue }) => useForm({ fields: { value: { initialValue } } }),
       { initialProps: { initialValue: 'first' } }
     )
 
-    act(() => result.current.setValue('value', 'edited'))
+    await act(async () => {
+      await result.current.setValue('value', 'edited')
+    })
     rerender({ initialValue: 'replacement' })
 
     expect(result.current.state.values.value).toBe('edited')

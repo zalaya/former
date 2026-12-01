@@ -136,17 +136,30 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     return { status: 'submitted' }
   }
 
-  function publishChange(changed: boolean): void {
-    if (!changed) return
+  function publishChange(changed: boolean): Promise<ValidationOutcome<Output> | undefined> {
+    if (!changed) return Promise.resolve(undefined)
 
     invalidateAndNotify(true)
+
+    if (!snapshot.validateOn?.includes('change')) return Promise.resolve(undefined)
+
+    return validation.validate(state.getValues())
   }
 
   async function blur<Name extends keyof Fields>(
     name: Name
   ): Promise<ValidationOutcome<Output> | undefined> {
     if (state.touch(name)) subscriptions.notify(getState())
-    if (!snapshot.validateOnBlur) return undefined
+    const validateOnBlur = snapshot.validateOn?.includes('blur') ?? snapshot.validateOnBlur
+    if (!validateOnBlur) return undefined
+    return validation.validate(state.getValues())
+  }
+
+  async function validateField<Name extends keyof Fields>(
+    name: Name
+  ): Promise<ValidationOutcome<Output>> {
+    if (state.touch(name)) subscriptions.notify(getState())
+
     return validation.validate(state.getValues())
   }
 
@@ -156,12 +169,13 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     getValues: state.getValues,
     getState,
     validate: () => validation.validate(state.getValues()),
+    validateField,
     submit,
     setValue(name, value) {
-      publishChange(state.setValue(name, value))
+      return publishChange(state.setValue(name, value))
     },
     setValues(values) {
-      publishChange(state.setValues(values))
+      return publishChange(state.setValues(values))
     },
     field(name) {
       return {
@@ -181,7 +195,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
           })
         },
         setValue(value) {
-          publishChange(state.setValue(name, value))
+          return publishChange(state.setValue(name, value))
         },
         touch() {
           if (state.touch(name)) subscriptions.notify(getState())

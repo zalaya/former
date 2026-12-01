@@ -45,6 +45,137 @@ describe('form state', () => {
     expect(form.getState().fields.email.touched).toBe(true)
   })
 
+  it('supports combined blur and change validation triggers', async () => {
+    let validations = 0
+    const form = createForm({
+      fields: { email: { initialValue: '' } },
+      validateOn: ['change', 'blur'],
+      validation: (values) => {
+        validations++
+        return values.email
+          ? { value: values }
+          : { issues: [{ message: 'Required', path: [{ key: 'email' }] }] }
+      }
+    })
+
+    const update = form.setValue('email', 'ada@example.com')
+    expect(form.getValue('email')).toBe('ada@example.com')
+    expect(await update).toEqual({ status: 'valid', value: { email: 'ada@example.com' } })
+    expect(validations).toBe(1)
+
+    await form.blur('email')
+    expect(validations).toBe(2)
+  })
+
+  it('keeps change validation manual when only blur is selected', async () => {
+    let validations = 0
+    const form = createForm({
+      fields: { email: { initialValue: '' } },
+      validateOn: ['blur'],
+      validateOnBlur: false,
+      validation: () => {
+        validations++
+        return { value: { email: '' } }
+      }
+    })
+
+    await form.setValue('email', 'ada@example.com')
+    expect(validations).toBe(0)
+    await form.blur('email')
+    expect(validations).toBe(1)
+  })
+
+  it('validates the whole schema when validating one field and touches only that field', async () => {
+    const form = createForm({
+      fields: {
+        email: { initialValue: '' },
+        password: { initialValue: '' }
+      },
+      validation: () => ({
+        issues: [
+          { message: 'Email is required', path: [{ key: 'email' }] },
+          { message: 'Password is required', path: [{ key: 'password' }] },
+          { message: 'Account details are incomplete' }
+        ]
+      })
+    })
+
+    await expect(form.validateField('email')).resolves.toMatchObject({
+      status: 'invalid'
+    })
+    expect(form.getState().fields.email.touched).toBe(true)
+    expect(form.getState().fields.password.touched).toBe(false)
+    expect(form.getState().validation.fieldErrors).toEqual({
+      email: ['Email is required'],
+      password: ['Password is required']
+    })
+    expect(form.getState().validation.formErrors).toEqual(['Account details are incomplete'])
+    expect(form.field('email').state.showError).toBe(true)
+    expect(form.field('password').state.showError).toBe(false)
+  })
+
+  it('returns automatic provider failures through the value-update promise', async () => {
+    const providerError = new Error('provider failed')
+    const form = createForm({
+      fields: { email: { initialValue: '' } },
+      validateOn: ['change'],
+      validation: () => {
+        throw providerError
+      }
+    })
+
+    await expect(form.setValue('email', 'ada@example.com')).rejects.toBe(providerError)
+    expect(form.getValue('email')).toBe('ada@example.com')
+    expect(form.getState().validation.status).toBe('idle')
+  })
+
+  it('marks an older automatic validation stale when a newer value is set', async () => {
+    let resolveFirst!: (result: { value: { email: string } }) => void
+    let validations = 0
+    const form = createForm({
+      fields: { email: { initialValue: '' } },
+      validateOn: ['change'],
+      validation: (values) => {
+        validations++
+        if (validations === 1) {
+          return new Promise<{ value: { email: string } }>((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+
+        return { value: values }
+      }
+    })
+
+    const first = form.setValue('email', 'first@example.com')
+    const second = form.setValue('email', 'second@example.com')
+
+    await expect(second).resolves.toEqual({
+      status: 'valid',
+      value: { email: 'second@example.com' }
+    })
+    resolveFirst({ value: { email: 'first@example.com' } })
+    await expect(first).resolves.toEqual({ status: 'stale' })
+    expect(form.getState().validation.status).toBe('valid')
+  })
+
+  it('does not revalidate unchanged values', async () => {
+    let validations = 0
+    const form = createForm({
+      fields: { email: { initialValue: '' } },
+      validateOn: ['change'],
+      validation: () => {
+        validations++
+        return { value: { email: '' } }
+      }
+    })
+
+    await form.setValue('email', '')
+    expect(validations).toBe(0)
+    await form.setValues({})
+    expect(validations).toBe(0)
+  })
+
   it('marks a field touched on blur without validating by default', async () => {
     const form = createForm({ fields: { email: { initialValue: '' } } })
 

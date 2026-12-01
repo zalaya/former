@@ -2,7 +2,8 @@ import type {
   FieldController,
   FieldControllerState,
   FieldsDefinition,
-  FormValues
+  FormValues,
+  ValidationOutcome
 } from '@former/engine'
 import type { ChangeEvent, ReactElement, ReactNode } from 'react'
 import { createElement, Fragment, useId, useSyncExternalStore } from 'react'
@@ -24,8 +25,10 @@ export interface ReactFieldBinding<Value, Output> {
     readonly name: string
     readonly value: string | number | undefined
     readonly checked: boolean | undefined
-    readonly onChange: (event: ChangeEvent<InputTarget>) => void
-    readonly onBlur: () => void
+    readonly onChange: (
+      event: ChangeEvent<InputTarget>
+    ) => Promise<ValidationOutcome<Output> | undefined>
+    readonly onBlur: () => Promise<ValidationOutcome<Output> | undefined>
     readonly 'aria-invalid': boolean | undefined
     readonly 'aria-describedby': string | undefined
   }
@@ -47,31 +50,31 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
   const describedBy =
     [descriptionId, state.showError ? errorId : undefined].filter(Boolean).join(' ') || undefined
 
-  function onChange(event: ChangeEvent<InputTarget>): void {
+  function onChange(
+    event: ChangeEvent<InputTarget>
+  ): Promise<ValidationOutcome<Output> | undefined> {
     const target = event.currentTarget
     const control = field.definition.control
 
     if (control === 'checkbox' || typeof field.state.value === 'boolean') {
-      field.setValue(target.checked as FormValues<Fields>[Name])
-      return
+      return field.setValue(target.checked as FormValues<Fields>[Name])
     }
 
     if (control === 'number') {
-      if (target.value === '') return
+      if (target.value === '') return Promise.resolve(undefined)
       const value = Number(target.value)
-      if (Number.isFinite(value)) field.setValue(value as FormValues<Fields>[Name])
-      return
+      if (Number.isFinite(value)) return field.setValue(value as FormValues<Fields>[Name])
+      return Promise.resolve(undefined)
     }
 
     if (control === 'select' && field.definition.allowedValues) {
       const value = field.definition.allowedValues.find((item) => String(item) === target.value)
       if (value !== undefined) {
-        field.setValue(value as FormValues<Fields>[Name])
-        return
+        return field.setValue(value as FormValues<Fields>[Name])
       }
     }
 
-    field.setValue(target.value as FormValues<Fields>[Name])
+    return field.setValue(target.value as FormValues<Fields>[Name])
   }
 
   return {
@@ -85,9 +88,7 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
       value: typeof state.value === 'boolean' ? undefined : (state.value as string | number),
       checked: typeof state.value === 'boolean' ? state.value : undefined,
       onChange,
-      onBlur() {
-        void field.blur()
-      },
+      onBlur: () => field.blur(),
       'aria-invalid': state.showError || undefined,
       'aria-describedby': describedBy
     },

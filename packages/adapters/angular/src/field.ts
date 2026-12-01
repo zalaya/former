@@ -4,7 +4,8 @@ import type {
   FieldController,
   FieldControllerState,
   FieldsDefinition,
-  FormValues
+  FormValues,
+  ValidationOutcome
 } from '@former/engine'
 import type { AngularFormInstance } from '@/inject-form'
 
@@ -24,9 +25,9 @@ export interface AngularFieldBinding<Value, Output> {
   readonly labelProps: { readonly for: string }
   readonly descriptionProps: { readonly id: string } | undefined
   readonly errorProps: { readonly id: string; readonly role: 'alert' }
-  setValue(value: Value): void
-  onInput(event: unknown): void
-  blur(): void
+  setValue(value: Value): Promise<ValidationOutcome<Output> | undefined>
+  onInput(event: unknown): Promise<ValidationOutcome<Output> | undefined>
+  blur(): Promise<ValidationOutcome<Output> | undefined>
 }
 
 export function injectField<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
@@ -67,27 +68,33 @@ export function injectField<Fields extends FieldsDefinition, Output, Name extend
     descriptionProps: descriptionId ? { id: descriptionId } : undefined,
     errorProps: { id: errorId, role: 'alert' },
     setValue(value) {
-      field.setValue(value)
+      return field.setValue(value)
     },
     onInput(event) {
       const target = (event as { target?: { value?: string; checked?: boolean } }).target
-      if (!target) return
+      if (!target) return Promise.resolve(undefined)
 
       if (field.definition.control === 'checkbox' || typeof field.state.value === 'boolean') {
-        field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
+        return field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
       } else if (field.definition.control === 'number') {
-        if (target.value === '' || target.value === undefined) return
+        if (target.value === '' || target.value === undefined) {
+          return Promise.resolve(undefined)
+        }
         const value = Number(target.value)
-        if (Number.isFinite(value)) field.setValue(value as FormValues<Fields>[Name])
+        if (Number.isFinite(value)) {
+          return field.setValue(value as FormValues<Fields>[Name])
+        }
+        return Promise.resolve(undefined)
       } else if (field.definition.control === 'select' && field.definition.allowedValues) {
         const value = field.definition.allowedValues.find((item) => String(item) === target.value)
-        if (value !== undefined) field.setValue(value as FormValues<Fields>[Name])
+        if (value !== undefined) {
+          return field.setValue(value as FormValues<Fields>[Name])
+        }
+        return Promise.resolve(undefined)
       } else {
-        field.setValue((target.value ?? '') as FormValues<Fields>[Name])
+        return field.setValue((target.value ?? '') as FormValues<Fields>[Name])
       }
     },
-    blur() {
-      void field.blur()
-    }
+    blur: () => field.blur()
   }
 }

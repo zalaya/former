@@ -31,6 +31,25 @@ describe('useForm', () => {
     expect(form.state.value).toBe(snapshotAtDispose)
   })
 
+  it('returns automatic validation outcomes from value setters', async () => {
+    const scope = effectScope()
+    const form = scope.run(() =>
+      useForm({
+        fields: { name: { initialValue: '' } },
+        validateOn: ['change'],
+        validation: (values) => ({ value: values })
+      })
+    )
+    if (!form) throw new Error('Expected an active Vue effect scope')
+
+    await expect(form.setValue('name', 'Grace')).resolves.toEqual({
+      status: 'valid',
+      value: { name: 'Grace' }
+    })
+    expect(form.state.value.validation.status).toBe('valid')
+    scope.stop()
+  })
+
   it('rejects calls without a Vue lifecycle scope', () => {
     expect(() => useForm({ fields: { name: { initialValue: 'Ada' } } })).toThrow(
       'useForm must be called inside an active Vue effect scope'
