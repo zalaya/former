@@ -20,6 +20,17 @@ import { defineForm } from '@former/engine'
         (blur)="email.blur()"
       />
       <span [id]="email.descriptionProps?.id">Used for sign in</span>
+      <label [for]="nickname.id">Nickname</label>
+      <input
+        type="text"
+        [id]="nickname.inputProps().id"
+        [name]="nickname.inputProps().name"
+        [value]="nickname.state().value"
+        [attr.aria-invalid]="nickname.inputProps()['aria-invalid']"
+        [attr.aria-describedby]="nickname.inputProps()['aria-describedby']"
+        (input)="nickname.onInput($event)"
+        (blur)="nickname.blur()"
+      />
       @if (email.error()) {
         <p [id]="email.errorProps.id" role="alert">{{ email.error() }}</p>
       }
@@ -61,7 +72,8 @@ export class MediumForm {
     defineForm({
       fields: {
         email: { initialValue: '' },
-        password: { initialValue: '' }
+        password: { initialValue: '' },
+        profile: { fields: { nickname: { initialValue: '' } } }
       },
       fieldVisibility: {
         password: (values) => values.email.includes('@')
@@ -85,11 +97,13 @@ export class MediumForm {
   readonly message = signal('')
   readonly email = injectField(this.form, 'email')
   readonly password = injectField(this.form, 'password')
+  readonly nickname = injectField(this.form, 'profile.nickname')
 
   async loadExample(): Promise<void> {
     await this.form.initialize(async () => ({
       email: 'ada@example.com',
-      password: 'password123'
+      password: 'password123',
+      profile: { nickname: '' }
     }))
   }
 

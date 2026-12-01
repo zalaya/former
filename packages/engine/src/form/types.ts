@@ -1,15 +1,19 @@
 import type {
+  FieldAtPath,
   FieldDefinition,
+  FieldPath,
   FieldsDefinition,
+  FieldValue,
   FormDefinition,
-  FormValues
+  FormValues,
+  PathValue
 } from '@/definition/definition'
 import type { ValidationIssue, ValidationOutcome, ValidationState } from '@/validation/types'
 
 export interface FormState<Values> {
   readonly values: Readonly<Values>
   readonly dirty: boolean
-  readonly fields: Readonly<{ [Name in keyof Values]: FieldState }>
+  readonly fields: Readonly<Record<FieldPath<Values>, FieldState>>
 }
 
 export interface FieldState {
@@ -42,8 +46,16 @@ export interface FieldController<
 }
 
 export type FieldUpdate<Fields extends FieldsDefinition> = {
-  [Name in keyof Fields]: [name: Name, value: FormValues<Fields>[Name]]
-}[keyof Fields]
+  [Name in FieldPath<FormValues<Fields>>]: [name: Name, value: PathValue<FormValues<Fields>, Name>]
+}[FieldPath<FormValues<Fields>>]
+
+export type FormValuesUpdate<Values> = {
+  [Name in keyof Values]?: Values[Name] extends FieldValue
+    ? Values[Name]
+    : Values[Name] extends object
+      ? FormValuesUpdate<Values[Name]>
+      : Values[Name]
+}
 
 export interface FormSnapshot<Values> extends FormState<Values> {
   readonly validation: ValidationState<Values>
@@ -58,12 +70,12 @@ export interface InitializationState {
 }
 
 export interface ServerErrors<Values> {
-  readonly fieldErrors: Readonly<Partial<Record<keyof Values, readonly string[]>>>
+  readonly fieldErrors: Readonly<Partial<Record<FieldPath<Values>, readonly string[]>>>
   readonly formErrors: readonly string[]
 }
 
 export interface ServerErrorInput<Values> {
-  readonly fieldErrors?: Readonly<Partial<Record<keyof Values, readonly string[]>>>
+  readonly fieldErrors?: Readonly<Partial<Record<FieldPath<Values>, readonly string[]>>>
   readonly formErrors?: readonly string[]
 }
 
@@ -80,19 +92,27 @@ export type SubmitHandler<Output> = (value: Output) => void | Promise<void>
 
 export interface FormInstance<Fields extends FieldsDefinition, Output = FormValues<Fields>> {
   readonly definition: FormDefinition<Fields, Output>
-  getValue<Name extends keyof Fields>(name: Name): FormValues<Fields>[Name]
+  getValue<Name extends FieldPath<FormValues<Fields>>>(
+    name: Name
+  ): PathValue<FormValues<Fields>, Name>
   getValues(): FormValues<Fields>
   getState(): FormSnapshot<FormValues<Fields>>
   setValue(...update: FieldUpdate<Fields>): Promise<ValidationOutcome<Output> | undefined>
-  setValues(values: Partial<FormValues<Fields>>): Promise<ValidationOutcome<Output> | undefined>
-  field<Name extends keyof Fields>(
+  setValues(
+    values: FormValuesUpdate<FormValues<Fields>>
+  ): Promise<ValidationOutcome<Output> | undefined>
+  field<Name extends FieldPath<FormValues<Fields>>>(
     name: Name
-  ): FieldController<FormValues<Fields>[Name], Output, Fields[Name]>
-  touch<Name extends keyof Fields>(name: Name): void
-  blur<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output> | undefined>
-  validateField<Name extends keyof Fields>(name: Name): Promise<ValidationOutcome<Output>>
+  ): FieldController<PathValue<FormValues<Fields>, Name>, Output, FieldAtPath<Fields, Name>>
+  touch<Name extends FieldPath<FormValues<Fields>>>(name: Name): void
+  blur<Name extends FieldPath<FormValues<Fields>>>(
+    name: Name
+  ): Promise<ValidationOutcome<Output> | undefined>
+  validateField<Name extends FieldPath<FormValues<Fields>>>(
+    name: Name
+  ): Promise<ValidationOutcome<Output>>
   setServerErrors(errors: ServerErrorInput<FormValues<Fields>>): void
-  clearServerErrors(name?: keyof Fields): void
+  clearServerErrors(name?: FieldPath<FormValues<Fields>>): void
   validate(): Promise<ValidationOutcome<Output>>
   submit(handler: SubmitHandler<Output>): Promise<SubmissionOutcome>
   initialize(

@@ -3,8 +3,10 @@ import { computed, DestroyRef, inject, signal } from '@angular/core'
 import type {
   FieldController,
   FieldControllerState,
+  FieldPath,
   FieldsDefinition,
   FormValues,
+  PathValue,
   ValidationOutcome
 } from '@former/engine'
 import type { AngularFormInstance } from '@/inject-form'
@@ -30,11 +32,15 @@ export interface AngularFieldBinding<Value, Output> {
   blur(): Promise<ValidationOutcome<Output> | undefined>
 }
 
-export function injectField<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
+export function injectField<
+  Fields extends FieldsDefinition,
+  Output,
+  Name extends FieldPath<FormValues<Fields>>
+>(
   form: AngularFormInstance<Fields, Output>,
   name: Name,
   options: { readonly id?: string } = {}
-): AngularFieldBinding<FormValues<Fields>[Name], Output> {
+): AngularFieldBinding<PathValue<FormValues<Fields>, Name>, Output> {
   const destroyRef = inject(DestroyRef)
   const field = form.field(name)
   const id = options.id ?? `former-${String(name)}`
@@ -75,24 +81,24 @@ export function injectField<Fields extends FieldsDefinition, Output, Name extend
       if (!target) return Promise.resolve(undefined)
 
       if (field.definition.control === 'checkbox' || typeof field.state.value === 'boolean') {
-        return field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
+        return field.setValue(Boolean(target.checked) as PathValue<FormValues<Fields>, Name>)
       } else if (field.definition.control === 'number') {
         if (target.value === '' || target.value === undefined) {
           return Promise.resolve(undefined)
         }
         const value = Number(target.value)
         if (Number.isFinite(value)) {
-          return field.setValue(value as FormValues<Fields>[Name])
+          return field.setValue(value as PathValue<FormValues<Fields>, Name>)
         }
         return Promise.resolve(undefined)
       } else if (field.definition.control === 'select' && field.definition.allowedValues) {
         const value = field.definition.allowedValues.find((item) => String(item) === target.value)
         if (value !== undefined) {
-          return field.setValue(value as FormValues<Fields>[Name])
+          return field.setValue(value as PathValue<FormValues<Fields>, Name>)
         }
         return Promise.resolve(undefined)
       } else {
-        return field.setValue((target.value ?? '') as FormValues<Fields>[Name])
+        return field.setValue((target.value ?? '') as PathValue<FormValues<Fields>, Name>)
       }
     },
     blur: () => field.blur()

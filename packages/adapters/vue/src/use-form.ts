@@ -1,11 +1,13 @@
 import type {
   FieldController,
   FieldControllerState,
+  FieldPath,
   FieldsDefinition,
   FormDefinition,
   FormInstance,
   FormSnapshot,
   FormValues,
+  PathValue,
   ValidationOutcome
 } from '@former/engine'
 import { createForm } from '@former/engine'
@@ -64,11 +66,15 @@ export interface VueFieldBinding<Value, Output> {
   readonly errorProps: { readonly id: string; readonly role: 'alert' }
 }
 
-export function useField<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
+export function useField<
+  Fields extends FieldsDefinition,
+  Output,
+  Name extends FieldPath<FormValues<Fields>>
+>(
   form: VueFormInstance<Fields, Output>,
   name: Name,
   options: { readonly id?: string } = {}
-): VueFieldBinding<FormValues<Fields>[Name], Output> {
+): VueFieldBinding<PathValue<FormValues<Fields>, Name>, Output> {
   const field = form.field(name)
   const id = options.id ?? `former-${String(name)}`
   const descriptionId = field.definition.description ? `${id}-description` : undefined
@@ -93,24 +99,24 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
       if (!target) return Promise.resolve(undefined)
 
       if (field.definition.control === 'checkbox' || typeof field.state.value === 'boolean') {
-        return field.setValue(Boolean(target.checked) as FormValues<Fields>[Name])
+        return field.setValue(Boolean(target.checked) as PathValue<FormValues<Fields>, Name>)
       } else if (field.definition.control === 'number') {
         if (target.value === '' || target.value === undefined) {
           return Promise.resolve(undefined)
         }
         const value = Number(target.value)
         if (Number.isFinite(value)) {
-          return field.setValue(value as FormValues<Fields>[Name])
+          return field.setValue(value as PathValue<FormValues<Fields>, Name>)
         }
         return Promise.resolve(undefined)
       } else if (field.definition.control === 'select' && field.definition.allowedValues) {
         const value = field.definition.allowedValues.find((item) => String(item) === target.value)
         if (value !== undefined) {
-          return field.setValue(value as FormValues<Fields>[Name])
+          return field.setValue(value as PathValue<FormValues<Fields>, Name>)
         }
         return Promise.resolve(undefined)
       } else {
-        return field.setValue((target.value ?? '') as FormValues<Fields>[Name])
+        return field.setValue((target.value ?? '') as PathValue<FormValues<Fields>, Name>)
       }
     },
     onBlur: () => field.blur()
@@ -141,9 +147,9 @@ export const Field = defineComponent({
   setup(props, { slots }) {
     const binding = useField(
       props.form as VueFormInstance<any, any>,
-      props.name,
+      props.name as never,
       props.id ? { id: props.id } : {}
-    )
+    ) as VueFieldBinding<any, any>
 
     return () => slots.default?.(binding)
   }

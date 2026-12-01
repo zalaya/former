@@ -7,7 +7,8 @@ const form = useForm(
   defineForm({
     fields: {
       email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
-      password: { initialValue: '', label: 'Password' }
+      password: { initialValue: '', label: 'Password' },
+      profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } }
     },
     fieldVisibility: {
       password: (values) => values.email.includes('@')
@@ -34,7 +35,8 @@ const message = ref('')
 async function loadExample() {
   await form.initialize(async () => ({
     email: 'ada@example.com',
-    password: 'password123'
+    password: 'password123',
+    profile: { nickname: '' }
   }))
 }
 
@@ -59,6 +61,10 @@ async function login() {
       <input type="email" v-bind="inputProps" />
       <p v-if="descriptionProps" v-bind="descriptionProps">{{ field.definition.description }}</p>
       <p v-if="error" v-bind="errorProps">{{ error }}</p>
+    </Field>
+    <Field :form="form" name="profile.nickname" v-slot="{ inputProps, labelProps }">
+      <label v-bind="labelProps">Nickname</label>
+      <input v-bind="inputProps" />
     </Field>
     <Field :form="form" name="password" v-slot="{ state, inputProps, labelProps, error, errorProps }">
       <template v-if="state.visible">

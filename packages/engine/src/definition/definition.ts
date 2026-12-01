@@ -34,7 +34,13 @@ type UncontrolledField = FieldOptions<FieldValue> & {
 
 export type FieldDefinition = ControlledField | UncontrolledField
 
-export type FieldsDefinition = Readonly<Record<string, FieldDefinition>>
+export interface FieldGroup<Fields extends FieldsDefinition> {
+  readonly fields: Fields
+}
+
+export type FieldNode = FieldDefinition | FieldGroup<FieldsDefinition>
+
+export type FieldsDefinition = Readonly<Record<string, FieldNode>>
 
 export type ValidationTrigger = 'blur' | 'change'
 
@@ -52,18 +58,57 @@ type FieldInput<Field extends FieldDefinition> = Field extends {
   ? Value
   : Widen<Field['initialValue']>
 
+type FieldNodeValue<Node extends FieldNode> = Node extends FieldDefinition
+  ? FieldInput<Node>
+  : Node extends FieldGroup<infer Children>
+    ? FormValues<Children>
+    : never
+
 export type FormValues<Fields extends FieldsDefinition> = {
-  -readonly [Name in keyof Fields]: FieldInput<Fields[Name]>
+  -readonly [Name in keyof Fields]: FieldNodeValue<Fields[Name]>
 }
 
-export type FieldVisibility<Fields extends FieldsDefinition> = Partial<{
-  readonly [Name in keyof Fields]: (values: Readonly<FormValues<Fields>>) => boolean
-}>
+export type FieldPath<Values> = {
+  [Name in keyof Values & string]: Values[Name] extends FieldValue
+    ? Name
+    : Values[Name] extends object
+      ? `${Name}.${FieldPath<Values[Name]>}`
+      : never
+}[keyof Values & string]
+
+export type PathValue<Values, Path extends string> = Path extends `${infer Head}.${infer Tail}`
+  ? Head extends keyof Values
+    ? PathValue<Values[Head], Tail>
+    : never
+  : Path extends keyof Values
+    ? Values[Path]
+    : never
+
+export type FieldAtPath<
+  Fields extends FieldsDefinition,
+  Path extends string
+> = Path extends `${infer Head}.${infer Tail}`
+  ? Head extends keyof Fields
+    ? Fields[Head] extends FieldGroup<infer Children>
+      ? FieldAtPath<Children, Tail>
+      : never
+    : never
+  : Path extends keyof Fields
+    ? Fields[Path] extends FieldDefinition
+      ? Fields[Path]
+      : never
+    : never
+
+export type FieldVisibility<Fields extends FieldsDefinition> = Partial<
+  Record<FieldPath<FormValues<Fields>>, (values: Readonly<FormValues<Fields>>) => boolean>
+>
 
 type DefinitionFields<Fields extends FieldsDefinition> = Fields & {
-  readonly [Name in keyof Fields]: {
-    readonly initialValue: FieldInput<Fields[Name]>
-  }
+  readonly [Name in keyof Fields]: Fields[Name] extends FieldDefinition
+    ? { readonly initialValue: FieldInput<Fields[Name]> }
+    : Fields[Name] extends FieldGroup<infer Children>
+      ? { readonly fields: DefinitionFields<Children> }
+      : never
 }
 
 export interface FormDefinition<

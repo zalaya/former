@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { createForm } from '@/index'
 
 describe('form state', () => {
@@ -225,6 +225,54 @@ describe('form state', () => {
       dirty: true,
       visible: false
     })
+  })
+
+  it('supports typed dotted paths over nested field groups', async () => {
+    const form = createForm({
+      fields: {
+        profile: {
+          fields: {
+            email: { initialValue: '' },
+            accountType: { initialValue: 'personal', allowedValues: ['personal', 'business'] }
+          }
+        }
+      },
+      fieldVisibility: {
+        'profile.email': (values) => values.profile.accountType === 'business'
+      },
+      validation: (values) =>
+        values.profile.email.includes('@')
+          ? { value: values }
+          : {
+              issues: [{ message: 'Enter an email', path: [{ key: 'profile' }, { key: 'email' }] }]
+            }
+    })
+
+    expectTypeOf(form.getValue('profile.email')).toEqualTypeOf<string>()
+    expectTypeOf(form.field('profile.email').state.value).toEqualTypeOf<string>()
+    expect(form.getValues()).toEqual({
+      profile: { email: '', accountType: 'personal' }
+    })
+    expect(form.getState().fields['profile.email'].visible).toBe(false)
+
+    await expect(form.validateField('profile.email')).resolves.toMatchObject({
+      status: 'invalid'
+    })
+    expect(form.getState().validation.fieldErrors['profile.email']).toEqual(['Enter an email'])
+    expect(form.field('profile.email').state.error).toBe('Enter an email')
+
+    await form.setValues({ profile: { email: 'ada@example.com' } })
+    expect(form.getValue('profile.email')).toBe('ada@example.com')
+    expect(form.getState().fields['profile.email'].visible).toBe(false)
+    await form.setValue('profile.accountType', 'business')
+    expect(form.getState().fields['profile.email'].visible).toBe(true)
+
+    form.setServerErrors({
+      fieldErrors: { 'profile.email': ['Already registered'] }
+    })
+    expect(form.field('profile.email').state.serverError).toBe('Already registered')
+    await form.setValue('profile.email', 'grace@example.com')
+    expect(form.getState().serverErrors.fieldErrors['profile.email']).toBeUndefined()
   })
 
   it('keeps server errors separate and clears them after any value change', async () => {

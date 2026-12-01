@@ -5,7 +5,8 @@ import { useState } from 'react'
 const definition = defineForm({
   fields: {
     email: { initialValue: '', label: 'Email', description: 'Used for sign in' },
-    password: { initialValue: '', label: 'Password' }
+    password: { initialValue: '', label: 'Password' },
+    profile: { fields: { nickname: { initialValue: '', label: 'Nickname' } } }
   },
   fieldVisibility: {
     password: (values) => values.email.includes('@')
@@ -33,7 +34,8 @@ export function MediumForm() {
   async function loadExample() {
     await form.initialize(async () => ({
       email: 'ada@example.com',
-      password: 'password123'
+      password: 'password123',
+      profile: { nickname: '' }
     }))
   }
 
@@ -59,6 +61,14 @@ export function MediumForm() {
             <input type='email' {...inputProps} />
             {descriptionProps && <p {...descriptionProps}>{field.definition.description}</p>}
             {error && <p {...errorProps}>{error}</p>}
+          </>
+        )}
+      </Field>
+      <Field form={form} name='profile.nickname'>
+        {({ inputProps }) => (
+          <>
+            <label htmlFor={inputProps.id}>Nickname</label>
+            <input {...inputProps} />
           </>
         )}
       </Field>

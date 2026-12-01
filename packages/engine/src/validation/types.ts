@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
+import type { FieldPath } from '@/definition/definition'
 
 export type ValidationIssue = StandardSchemaV1.Issue
 
@@ -12,7 +13,9 @@ export type Validator<Input, Output = Input> =
   | StandardSchemaV1<unknown, Output>
   | ValidationFunction<Input, Output>
 
-export type ValidationErrors<Values> = Readonly<Partial<Record<keyof Values, readonly string[]>>>
+export type ValidationErrors<Values> = Readonly<
+  Partial<Record<FieldPath<Values>, readonly string[]>>
+>
 
 export interface ValidationMessages<Values> {
   readonly fieldErrors: ValidationErrors<Values>

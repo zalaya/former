@@ -1,103 +1,154 @@
 import type {
   FieldDefinition,
+  FieldPath,
   FieldsDefinition,
   FieldVisibility,
-  FormValues
+  FormValues,
+  PathValue
 } from '@/definition/definition'
 import { assertValue } from '@/definition/fields'
-import type { FormState } from '@/form/types'
+import type { FormState, FormValuesUpdate } from '@/form/types'
 
-function hasChanges<Values extends object>(values: Values, nextValues: Partial<Values>): boolean {
-  return Reflect.ownKeys(nextValues).some((key) => {
-    const name = key as keyof Values
-    return !Object.is(values[name], nextValues[name])
+function copyValue<Value>(value: Value): Value {
+  if (typeof value !== 'object' || value === null) return value
+
+  if (Array.isArray(value)) return value.map(copyValue) as Value
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, copyValue(child)])
+  ) as Value
+}
+
+function freezeValue<Value>(value: Value): Value {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
+
+  for (const child of Object.values(value)) freezeValue(child)
+  return Object.freeze(value)
+}
+
+function getPathValue<Values, Path extends string>(
+  values: Values,
+  path: Path
+): PathValue<Values, Path> {
+  return path.split('.').reduce<unknown>((current, segment) => {
+    if (typeof current !== 'object' || current === null) return undefined
+    return Reflect.get(current, segment)
+  }, values) as PathValue<Values, Path>
+}
+
+function setPathValue<Values>(values: Values, path: string, value: unknown): Values {
+  const [head, ...tail] = path.split('.') as [string, ...string[]]
+  const current = values as Record<string, unknown>
+
+  return {
+    ...current,
+    [head]: tail.length
+      ? setPathValue(current[head] as Record<string, unknown>, tail.join('.'), value)
+      : value
+  } as Values
+}
+
+function flattenValues(value: object, prefix = ''): [string, unknown][] {
+  return Object.entries(value).flatMap(([key, child]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    if (typeof child === 'object' && child !== null && !Array.isArray(child)) {
+      return flattenValues(child, path)
+    }
+
+    return [[path, child]]
   })
 }
 
 export function createFormStore<Fields extends FieldsDefinition>(
-  fields: Fields,
+  fields: Readonly<Record<string, FieldDefinition>>,
   initialValues: FormValues<Fields>,
   visibility: FieldVisibility<Fields> | undefined
 ) {
-  let baseValues: FormValues<Fields> = { ...initialValues }
-  let values: FormValues<Fields> = { ...baseValues }
-  let valuesSnapshot: Readonly<FormValues<Fields>> = Object.freeze({ ...values })
-  let dirty = false
-  let touched: Partial<Record<keyof Fields, boolean>> = {}
-  let cachedState: FormState<FormValues<Fields>> | undefined
-  let fieldStates: FormState<FormValues<Fields>>['fields'] = createFieldStates()
+  type Values = FormValues<Fields>
+  type Name = FieldPath<Values>
 
-  function createFieldStates(): FormState<FormValues<Fields>>['fields'] {
-    const currentValues = Object.freeze({ ...values })
+  let baseValues = copyValue(initialValues)
+  let values = copyValue(baseValues)
+  let valuesSnapshot = freezeValue(copyValue(values)) as Readonly<Values>
+  let dirty = false
+  let touched: Partial<Record<Name, boolean>> = {}
+  let cachedState: FormState<Values> | undefined
+  let fieldStates: FormState<Values>['fields'] = createFieldStates()
+
+  function getField(name: string): FieldDefinition {
+    const field = fields[name]
+    if (!field) throw new Error(`Unknown field: ${name}`)
+    return field
+  }
+
+  function createFieldStates(): FormState<Values>['fields'] {
+    const currentValues = freezeValue(copyValue(values))
 
     return Object.freeze(
       Object.fromEntries(
         Object.keys(fields).map((name) => [
           name,
           Object.freeze({
-            touched: touched[name as keyof Fields] === true,
-            dirty: !Object.is(values[name as keyof Fields], baseValues[name as keyof Fields]),
-            visible: visibility?.[name as keyof Fields]?.(currentValues) ?? true
+            touched: touched[name as Name] === true,
+            dirty: !Object.is(getPathValue(values, name), getPathValue(baseValues, name)),
+            visible: visibility?.[name as Name]?.(currentValues) ?? true
           })
         ])
       )
-    ) as FormState<FormValues<Fields>>['fields']
-  }
-
-  function getField(name: PropertyKey): FieldDefinition {
-    const field = Object.hasOwn(fields, name) ? fields[name as keyof Fields] : undefined
-    if (!field) throw new Error(`Unknown field: ${String(name)}`)
-    return field
+    ) as FormState<Values>['fields']
   }
 
   function updateSnapshot(): void {
-    dirty = hasChanges<FormValues<Fields>>(baseValues, values)
-    valuesSnapshot = Object.freeze({ ...values })
+    dirty = Object.keys(fields).some(
+      (name) => !Object.is(getPathValue(values, name), getPathValue(baseValues, name))
+    )
+    valuesSnapshot = freezeValue(copyValue(values)) as Readonly<Values>
     fieldStates = createFieldStates()
   }
 
-  function getState(): FormState<FormValues<Fields>> {
+  function getState(): FormState<Values> {
     if (cachedState?.values === valuesSnapshot) return cachedState
 
     cachedState = Object.freeze({ values: valuesSnapshot, dirty, fields: fieldStates })
     return cachedState
   }
 
-  function getValue<Name extends keyof Fields>(name: Name): FormValues<Fields>[Name] {
+  function getValue<Path extends Name>(name: Path): PathValue<Values, Path> {
     getField(name)
-    return values[name]
+    return getPathValue(values, name)
   }
 
-  function getValues(): FormValues<Fields> {
-    return { ...values }
+  function getValues(): Values {
+    return copyValue(values)
   }
 
-  function setValue<Name extends keyof Fields>(
-    name: Name,
-    value: FormValues<Fields>[Name]
-  ): boolean {
+  function setValue<Path extends Name>(name: Path, value: PathValue<Values, Path>): boolean {
     assertValue(getField(name), value)
-    if (Object.is(values[name], value)) return false
+    if (Object.is(getPathValue(values, name), value)) return false
 
-    values = { ...values, [name]: value }
+    values = setPathValue(values, name, value)
     updateSnapshot()
     return true
   }
 
-  function setValues(updates: Partial<FormValues<Fields>>): boolean {
-    const nextValues = { ...updates }
-    for (const name of Reflect.ownKeys(nextValues)) {
-      assertValue(getField(name), Reflect.get(nextValues, name))
+  function setValues(updates: FormValuesUpdate<Values>): boolean {
+    const entries = flattenValues(updates)
+    for (const [name, value] of entries) {
+      assertValue(getField(name), value)
     }
 
-    if (!hasChanges(values, nextValues)) return false
+    const changed = entries.some(([name, value]) => !Object.is(getPathValue(values, name), value))
+    if (!changed) return false
 
-    values = { ...values, ...nextValues }
+    values = entries.reduce(
+      (nextValues, [name, value]) => setPathValue(nextValues, name, value),
+      values
+    )
     updateSnapshot()
     return true
   }
 
-  function touch<Name extends keyof Fields>(name: Name): boolean {
+  function touch(name: Name): boolean {
     getField(name)
     if (touched[name]) return false
 
@@ -108,11 +159,11 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function touchAll(): boolean {
-    const names = Object.keys(fields) as (keyof Fields)[]
+    const names = Object.keys(fields) as Name[]
     if (names.every((name) => touched[name])) return false
 
     touched = Object.fromEntries(names.map((name) => [name, true])) as Partial<
-      Record<keyof Fields, boolean>
+      Record<Name, boolean>
     >
     fieldStates = createFieldStates()
     cachedState = undefined
@@ -129,14 +180,14 @@ export function createFormStore<Fields extends FieldsDefinition>(
     return true
   }
 
-  function replaceInitialValues(nextValues: FormValues<Fields>): void {
-    const copiedValues = { ...nextValues }
+  function replaceInitialValues(nextValues: Values): void {
+    const copiedValues = copyValue(nextValues)
     for (const name of Object.keys(fields)) {
-      assertValue(getField(name), copiedValues[name as keyof Fields])
+      assertValue(getField(name), getPathValue(copiedValues, name))
     }
 
     baseValues = copiedValues
-    values = { ...copiedValues }
+    values = copyValue(copiedValues)
     touched = {}
     updateSnapshot()
   }

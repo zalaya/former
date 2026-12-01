@@ -1,8 +1,10 @@
 import type {
   FieldController,
   FieldControllerState,
+  FieldPath,
   FieldsDefinition,
   FormValues,
+  PathValue,
   ValidationOutcome
 } from '@former/engine'
 import type { ChangeEvent, ReactElement, ReactNode } from 'react'
@@ -37,10 +39,14 @@ export interface ReactFieldBinding<Value, Output> {
   readonly errorProps: { readonly id: string; readonly role: 'alert' }
 }
 
-export function useField<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
+export function useField<
+  Fields extends FieldsDefinition,
+  Output,
+  Name extends FieldPath<FormValues<Fields>>
+>(
   form: ReactFormInstance<Fields, Output>,
   name: Name
-): ReactFieldBinding<FormValues<Fields>[Name], Output> {
+): ReactFieldBinding<PathValue<FormValues<Fields>, Name>, Output> {
   const field = form.field(name)
   useSyncExternalStore(form.subscribe, form.getState, form.getState)
   const state = field.state
@@ -57,24 +63,26 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
     const control = field.definition.control
 
     if (control === 'checkbox' || typeof field.state.value === 'boolean') {
-      return field.setValue(target.checked as FormValues<Fields>[Name])
+      return field.setValue(target.checked as PathValue<FormValues<Fields>, Name>)
     }
 
     if (control === 'number') {
       if (target.value === '') return Promise.resolve(undefined)
       const value = Number(target.value)
-      if (Number.isFinite(value)) return field.setValue(value as FormValues<Fields>[Name])
+      if (Number.isFinite(value)) {
+        return field.setValue(value as PathValue<FormValues<Fields>, Name>)
+      }
       return Promise.resolve(undefined)
     }
 
     if (control === 'select' && field.definition.allowedValues) {
       const value = field.definition.allowedValues.find((item) => String(item) === target.value)
       if (value !== undefined) {
-        return field.setValue(value as FormValues<Fields>[Name])
+        return field.setValue(value as PathValue<FormValues<Fields>, Name>)
       }
     }
 
-    return field.setValue(target.value as FormValues<Fields>[Name])
+    return field.setValue(target.value as PathValue<FormValues<Fields>, Name>)
   }
 
   return {
@@ -98,14 +106,22 @@ export function useField<Fields extends FieldsDefinition, Output, Name extends k
   }
 }
 
-export interface FieldProps<Fields extends FieldsDefinition, Output, Name extends keyof Fields> {
+export interface FieldProps<
+  Fields extends FieldsDefinition,
+  Output,
+  Name extends FieldPath<FormValues<Fields>>
+> {
   readonly form: ReactFormInstance<Fields, Output>
   readonly name: Name
-  readonly children?: (binding: ReactFieldBinding<FormValues<Fields>[Name], Output>) => ReactNode
+  readonly children?: (
+    binding: ReactFieldBinding<PathValue<FormValues<Fields>, Name>, Output>
+  ) => ReactNode
 }
 
-export function Field<Fields extends FieldsDefinition, Output, Name extends keyof Fields>(
-  props: FieldProps<Fields, Output, Name>
-): ReactElement {
+export function Field<
+  Fields extends FieldsDefinition,
+  Output,
+  Name extends FieldPath<FormValues<Fields>>
+>(props: FieldProps<Fields, Output, Name>): ReactElement {
   return createElement(Fragment, null, props.children?.(useField(props.form, props.name)))
 }

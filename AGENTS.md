@@ -57,6 +57,8 @@ Keep types beside their owning code. Keep definition inference and `defineForm` 
 
 Fields hold strings, finite numbers, or booleans. A control describes how a value is edited; it does not define validation rules. The `ControlValues` interface maps control names to value types and supports TypeScript declaration merging for custom controls.
 
+Field groups declare nested objects with `{ fields: { ... } }`. Form values preserve that object shape, while field controllers, value methods, visibility rules, and field errors use typed dotted paths such as `profile.email`. Partial batch updates may provide only the nested values they change.
+
 Without `allowedValues`, a field's initial value infers an editable primitive type. With `allowedValues`, its items define the accepted union and must include the initial value. Built-in controls also restrict the types of allowed values. Custom controls use the initial value type when no allowed values are declared.
 
 Instances copy and freeze their definitions. Value updates are checked before changing state; invalid batch updates leave all values unchanged. State snapshots keep the same reference until values or validation state change. Subscribers run after a change is committed. Nested updates queue their notifications so every listener receives snapshots in order. All subscribers are notified even if one throws, then failures are reported together through `AggregateError`.

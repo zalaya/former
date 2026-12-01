@@ -1,8 +1,16 @@
-import type { FieldsDefinition, FormDefinition, FormValues } from '@/definition/definition'
+import type {
+  FieldAtPath,
+  FieldPath,
+  FieldsDefinition,
+  FormDefinition,
+  FormValues,
+  PathValue
+} from '@/definition/definition'
 import { prepareDefinition } from '@/definition/prepare'
 import { createFormStore } from '@/form/store'
 import { createSubscriptions } from '@/form/subscriptions'
 import type {
+  FieldController,
   FormInstance,
   FormSnapshot,
   InitializationState,
@@ -21,7 +29,8 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
   const prepared = prepareDefinition(definition)
   const snapshot = prepared.definition
   const subscriptions = createSubscriptions<FormSnapshot<FormValues<Fields>>>()
-  const state = createFormStore(snapshot.fields, prepared.initialValues, snapshot.fieldVisibility)
+  const fieldDefinitions = prepared.fieldDefinitions
+  const state = createFormStore(fieldDefinitions, prepared.initialValues, snapshot.fieldVisibility)
   let serverErrors: ServerErrors<FormValues<Fields>> = Object.freeze({
     fieldErrors: Object.freeze({}),
     formErrors: Object.freeze([])
@@ -196,10 +205,11 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
 
   function setServerErrors(errors: ServerErrorInput<FormValues<Fields>>): void {
     const fieldErrors = Object.fromEntries(
-      Object.entries(errors.fieldErrors ?? {}).map(([name, messages]) => {
-        if (!Object.hasOwn(snapshot.fields, name)) {
+      Object.entries(errors.fieldErrors ?? {}).map(([name, value]) => {
+        if (!Object.hasOwn(fieldDefinitions, name)) {
           throw new Error(`Unknown field: ${name}`)
         }
+        const messages = value as readonly string[] | undefined
         return [name, Object.freeze([...(messages ?? [])])]
       })
     ) as ServerErrors<FormValues<Fields>>['fieldErrors']
@@ -210,7 +220,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     subscriptions.notify(getState())
   }
 
-  function removeServerErrors(name?: keyof Fields): boolean {
+  function removeServerErrors(name?: FieldPath<FormValues<Fields>>): boolean {
     const hadErrors =
       name === undefined
         ? Object.keys(serverErrors.fieldErrors).length > 0 || serverErrors.formErrors.length > 0
@@ -234,11 +244,11 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     return true
   }
 
-  function clearServerErrors(name?: keyof Fields): void {
+  function clearServerErrors(name?: FieldPath<FormValues<Fields>>): void {
     if (removeServerErrors(name)) subscriptions.notify(getState())
   }
 
-  async function blur<Name extends keyof Fields>(
+  async function blur<Name extends FieldPath<FormValues<Fields>>>(
     name: Name
   ): Promise<ValidationOutcome<Output> | undefined> {
     if (state.touch(name)) subscriptions.notify(getState())
@@ -247,7 +257,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     return validation.validate(state.getValues())
   }
 
-  async function validateField<Name extends keyof Fields>(
+  async function validateField<Name extends FieldPath<FormValues<Fields>>>(
     name: Name
   ): Promise<ValidationOutcome<Output>> {
     if (state.touch(name)) subscriptions.notify(getState())
@@ -272,17 +282,20 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     setValues(values) {
       return publishChange(state.setValues(values))
     },
-    field(name) {
+    field<Name extends FieldPath<FormValues<Fields>>>(
+      name: Name
+    ): FieldController<PathValue<FormValues<Fields>, Name>, Output, FieldAtPath<Fields, Name>> {
       return {
         name: String(name),
-        definition: snapshot.fields[name],
+        definition: fieldDefinitions[name] as FieldAtPath<Fields, Name>,
         get state() {
           const formState = getState()
           const errors = formState.validation.fieldErrors[name] ?? []
           const fieldState = formState.fields[name]
+          if (!fieldState) throw new Error(`Unknown field: ${name}`)
           return Object.freeze({
             ...fieldState,
-            value: formState.values[name],
+            value: state.getValue(name),
             errors: Object.freeze([...errors, ...(formState.serverErrors.fieldErrors[name] ?? [])]),
             serverErrors: formState.serverErrors.fieldErrors[name] ?? [],
             error: errors[0] ?? formState.serverErrors.fieldErrors[name]?.[0],

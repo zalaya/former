@@ -1,11 +1,16 @@
 export type {
   ControlValues,
+  FieldAtPath,
   FieldDefinition,
+  FieldGroup,
+  FieldNode,
+  FieldPath,
   FieldsDefinition,
   FieldValue,
   FieldVisibility,
   FormDefinition,
   FormValues,
+  PathValue,
   ValidationTrigger
 } from '@/definition/definition'
 export { defineForm } from '@/definition/definition'
@@ -18,6 +23,7 @@ export type {
   FormInstance,
   FormSnapshot,
   FormState,
+  FormValuesUpdate,
   InitializationState,
   ServerErrorInput,
   ServerErrors,

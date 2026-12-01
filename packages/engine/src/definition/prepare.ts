@@ -1,5 +1,6 @@
 import type {
   FieldDefinition,
+  FieldGroup,
   FieldsDefinition,
   FieldVisibility,
   FormDefinition,
@@ -16,6 +17,40 @@ function copyField(field: FieldDefinition): FieldDefinition {
     ...field,
     ...(field.allowedValues && { allowedValues: Object.freeze([...field.allowedValues]) })
   }) as FieldDefinition
+}
+
+function isFieldGroup(node: unknown): node is FieldGroup<FieldsDefinition> {
+  return typeof node === 'object' && node !== null && 'fields' in node
+}
+
+function copyFields(
+  fields: FieldsDefinition,
+  flatFields: Record<string, FieldDefinition>,
+  prefix = ''
+): FieldsDefinition {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(fields).map(([name, node]) => {
+        const path = prefix ? `${prefix}.${name}` : name
+        if (isFieldGroup(node)) {
+          return [name, Object.freeze({ fields: copyFields(node.fields, flatFields, path) })]
+        }
+
+        const field = copyField(node)
+        flatFields[path] = field
+        return [name, field]
+      })
+    )
+  )
+}
+
+function getInitialValues(fields: FieldsDefinition): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, node]) => [
+      name,
+      isFieldGroup(node) ? getInitialValues(node.fields) : node.initialValue
+    ])
+  )
 }
 
 function copyValidator<Values extends object, Output>(
@@ -36,7 +71,11 @@ function copyValidator<Values extends object, Output>(
 
 export function prepareDefinition<Fields extends FieldsDefinition, Output>(
   definition: FormDefinition<Fields, Output>
-): { definition: FormDefinition<Fields, Output>; initialValues: FormValues<Fields> } {
+): {
+  definition: FormDefinition<Fields, Output>
+  initialValues: FormValues<Fields>
+  fieldDefinitions: Readonly<Record<string, FieldDefinition>>
+} {
   const validateOn = definition.validateOn
 
   if (validateOn) {
@@ -50,23 +89,21 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
     }
   }
 
+  const fieldDefinitions: Record<string, FieldDefinition> = {}
+  const fields = copyFields(definition.fields, fieldDefinitions) as Fields
   const fieldVisibility = definition.fieldVisibility
 
   if (fieldVisibility) {
     for (const [name, predicate] of Object.entries(fieldVisibility)) {
-      if (!Object.hasOwn(definition.fields, name) || typeof predicate !== 'function') {
+      if (!Object.hasOwn(fieldDefinitions, name) || typeof predicate !== 'function') {
         throw new TypeError(`Invalid visibility rule for field: ${name}`)
       }
     }
   }
 
-  const fields = Object.fromEntries(
-    Object.entries(definition.fields).map(([name, field]) => [name, copyField(field)])
-  ) as Fields
-
   const snapshot = Object.freeze({
     ...definition,
-    fields: Object.freeze(fields),
+    fields,
     ...(fieldVisibility && {
       fieldVisibility: Object.freeze({ ...fieldVisibility }) as FieldVisibility<Fields>
     }),
@@ -74,9 +111,7 @@ export function prepareDefinition<Fields extends FieldsDefinition, Output>(
     ...(definition.validation && { validation: copyValidator(definition.validation) })
   })
 
-  const initialValues = Object.fromEntries(
-    Object.entries(fields).map(([name, field]) => [name, field.initialValue])
-  ) as FormValues<Fields>
+  const initialValues = getInitialValues(fields) as FormValues<Fields>
 
-  return { definition: snapshot, initialValues }
+  return { definition: snapshot, initialValues, fieldDefinitions: Object.freeze(fieldDefinitions) }
 }
