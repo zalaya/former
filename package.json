@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun run --filter @former/engine build && bun run --filter @former/steps build && bun run --filter @former/react-adapter build && bun run --filter @former/vue-adapter build && bun run --filter @former/angular-adapter build",
     "test": "bun run --filter '@former/*' test",
-    "test:e2e": "playwright test",
+    "test:e2e": "bun run --filter @former/example-react test:e2e && bun run --filter @former/example-vue test:e2e && bun run --filter @former/example-angular test:e2e",
     "benchmark": "bun run --filter @former/engine benchmark",
     "typecheck": "bun run build && bun run typecheck:packages",
     "typecheck:packages": "tsc --noEmit && bun run --filter \"*\" typecheck",

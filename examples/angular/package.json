@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "bun run --filter @former/engine build && bun run --filter @former/angular-adapter build && ng serve",
     "build": "bun run --filter @former/engine build && bun run --filter @former/angular-adapter build && ng build",
+    "e2e:serve": "bun run --filter @former/engine build && bun run --filter @former/angular-adapter build && ng serve --host 127.0.0.1 --port 4175",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "typecheck": "ng build"
   },
   "dependencies": {

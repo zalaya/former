@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "bun run --filter @former/engine build && bun run --filter @former/vue-adapter build && vite",
     "build": "bun run --filter @former/engine build && bun run --filter @former/vue-adapter build && vue-tsc --noEmit && vite build",
+    "e2e:serve": "bun run --filter @former/engine build && bun run --filter @former/vue-adapter build && vite --host 127.0.0.1 --port 4174 --strictPort",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
