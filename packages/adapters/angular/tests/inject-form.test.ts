@@ -101,4 +101,38 @@ describe('injectForm', () => {
     expect(form.state().validation.status).toBe('valid')
     injector.destroy()
   })
+
+  it('exposes server errors and recomputes field visibility from current values', () => {
+    const { injector, form } = (() => {
+      const destroyRef = new TestDestroyRef()
+      const injector = Injector.create({
+        providers: [{ provide: DestroyRef, useValue: destroyRef }]
+      })
+      const form = runInInjectionContext(injector, () =>
+        injectForm({
+          fields: {
+            accountType: { initialValue: 'personal', allowedValues: ['personal', 'business'] },
+            taxId: { initialValue: '' }
+          },
+          fieldVisibility: { taxId: (values) => values.accountType === 'business' }
+        })
+      )
+      return { injector, form }
+    })()
+
+    expect(form.state().fields.taxId.visible).toBe(false)
+    form.setServerErrors({
+      fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+      formErrors: ['Please review the form']
+    })
+    expect(form.state().serverErrors).toEqual({
+      fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+      formErrors: ['Please review the form']
+    })
+    form.setValue('accountType', 'business')
+    expect(form.state().fields.taxId.visible).toBe(true)
+    expect(form.state().serverErrors.fieldErrors.taxId).toBeUndefined()
+    expect(form.state().serverErrors.formErrors).toEqual([])
+    injector.destroy()
+  })
 })

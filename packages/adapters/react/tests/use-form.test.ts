@@ -111,6 +111,42 @@ describe('useForm', () => {
     expect(result.current.state.validation.status).toBe('valid')
   })
 
+  it('exposes server errors and recomputes field visibility from current values', async () => {
+    const { result } = renderHook(() =>
+      useForm({
+        fields: {
+          accountType: { initialValue: 'personal', allowedValues: ['personal', 'business'] },
+          taxId: { initialValue: '' }
+        },
+        fieldVisibility: { taxId: (values) => values.accountType === 'business' }
+      })
+    )
+    const initialSnapshot = result.current.state
+
+    expect(initialSnapshot.fields.taxId.visible).toBe(false)
+    act(() => {
+      result.current.setServerErrors({
+        fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+        formErrors: ['Please review the form']
+      })
+    })
+    expect(result.current.state.serverErrors).toEqual({
+      fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+      formErrors: ['Please review the form']
+    })
+    expect(result.current.field('taxId').state.errors).toEqual([
+      'Already registered',
+      'Check the number'
+    ])
+
+    await act(async () => {
+      await result.current.setValue('accountType', 'business')
+    })
+    expect(result.current.state.fields.taxId.visible).toBe(true)
+    expect(result.current.state.serverErrors.fieldErrors.taxId).toBeUndefined()
+    expect(result.current.state.serverErrors.formErrors).toEqual([])
+  })
+
   it('uses the initial definition for the lifetime of a mounted form', async () => {
     const { result, rerender } = renderHook(
       ({ initialValue }) => useForm({ fields: { value: { initialValue } } }),

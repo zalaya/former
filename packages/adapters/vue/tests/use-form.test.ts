@@ -50,6 +50,35 @@ describe('useForm', () => {
     scope.stop()
   })
 
+  it('exposes server errors and recomputes field visibility from current values', async () => {
+    const scope = effectScope()
+    const form = scope.run(() =>
+      useForm({
+        fields: {
+          accountType: { initialValue: 'personal', allowedValues: ['personal', 'business'] },
+          taxId: { initialValue: '' }
+        },
+        fieldVisibility: { taxId: (values) => values.accountType === 'business' }
+      })
+    )
+    if (!form) throw new Error('Expected an active Vue effect scope')
+
+    expect(form.state.value.fields.taxId.visible).toBe(false)
+    form.setServerErrors({
+      fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+      formErrors: ['Please review the form']
+    })
+    expect(form.state.value.serverErrors).toEqual({
+      fieldErrors: { taxId: ['Already registered', 'Check the number'] },
+      formErrors: ['Please review the form']
+    })
+    await form.setValue('accountType', 'business')
+    expect(form.state.value.fields.taxId.visible).toBe(true)
+    expect(form.state.value.serverErrors.fieldErrors.taxId).toBeUndefined()
+    expect(form.state.value.serverErrors.formErrors).toEqual([])
+    scope.stop()
+  })
+
   it('rejects calls without a Vue lifecycle scope', () => {
     expect(() => useForm({ fields: { name: { initialValue: 'Ada' } } })).toThrow(
       'useForm must be called inside an active Vue effect scope'
