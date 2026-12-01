@@ -6,6 +6,7 @@
   "scripts": {
     "build": "bun run --filter @former/engine build && bun run --filter @former/steps build && bun run --filter @former/react-adapter build && bun run --filter @former/vue-adapter build && bun run --filter @former/angular-adapter build",
     "test": "bun run --filter '@former/*' test",
+    "test:e2e": "playwright test",
     "benchmark": "bun run --filter @former/engine benchmark",
     "typecheck": "bun run build && bun run typecheck:packages",
     "typecheck:packages": "tsc --noEmit && bun run --filter \"*\" typecheck",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@playwright/test": "^1.65.2",
     "@types/bun": "^1.4.5",
     "knip": "^6.49.0",
     "tsdown": "^0.23.7",

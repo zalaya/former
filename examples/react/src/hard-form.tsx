@@ -1,6 +1,7 @@
 import { defineForm } from '@former/engine'
 import { useForm } from '@former/react-adapter'
 import { useState } from 'react'
+import { MultiStepForm } from '@/multi-step-form'
 
 const regions: Record<'US' | 'CA', readonly string[]> = {
   US: ['CA', 'NY'],
@@ -184,6 +185,7 @@ export function HardForm() {
       {state.validation.formErrors.map((error) => (
         <p key={error}>{error}</p>
       ))}
+      <MultiStepForm />
     </section>
   )
 }

@@ -1,11 +1,14 @@
 {
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["es2022", "dom"],
     "paths": {
-      "@/*": ["./src/*", "../../engine/src/*"],
-      "@former/engine": ["../../engine/src/index.ts"]
+      "@/*": ["./src/*", "../../engine/src/*", "../../adapters/react/src/*"],
+      "@former/engine": ["../../engine/src/index.ts"],
+      "@former/react-adapter": ["../../adapters/react/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx"],
   "exclude": ["build/", "node_modules/"]
 }

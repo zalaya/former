@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run --filter @former/engine build && bun run --filter @former/react-adapter build && vite",
-    "build": "bun run --filter @former/engine build && bun run --filter @former/react-adapter build && vite build",
+    "dev": "bun run --filter @former/engine build && bun run --filter @former/steps build && bun run --filter @former/react-adapter build && vite",
+    "build": "bun run --filter @former/engine build && bun run --filter @former/steps build && bun run --filter @former/react-adapter build && vite build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@former/engine": "workspace:*",
     "@former/react-adapter": "workspace:*",
+    "@former/steps": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

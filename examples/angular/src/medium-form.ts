@@ -8,6 +8,7 @@ import { defineForm } from '@former/engine'
   template: `
     <section>
       <h2>Medium</h2>
+      <form novalidate (submit)="submit($event)">
       <label [for]="email.id">Email</label>
       <input
         type="email"
@@ -47,6 +48,9 @@ import { defineForm } from '@former/engine'
           @if (getContactError(item.index); as error) {
             <p [id]="'contact-error-' + item.id" role="alert">{{ error }}</p>
           }
+          <button type="button" [disabled]="item.index === 0" (click)="contacts.move(item.id, item.index - 1)">
+            Move up
+          </button>
           <button type="button" (click)="contacts.remove(item.id)">Remove contact</button>
         </div>
       }
@@ -74,9 +78,8 @@ import { defineForm } from '@former/engine'
         <p role="alert">{{ error }}</p>
       }
       <button
-        type="button"
+        type="submit"
         [disabled]="form.state().submission.status === 'submitting'"
-        (click)="login()"
       >
         {{ form.state().submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
       </button>
@@ -84,6 +87,7 @@ import { defineForm } from '@former/engine'
         {{ form.state().initialization.status === 'loading' ? 'Loading…' : 'Load example values' }}
       </button>
       <p>{{ message() }}</p>
+      </form>
     </section>
   `
 })
@@ -110,6 +114,15 @@ export class MediumForm {
         if (values.email.includes('@') && values.password.length < 8) {
           issues.push({ message: 'Use at least 8 characters', path: [{ key: 'password' }] })
         }
+
+        values.contacts.forEach((contact, index) => {
+          if (!contact.email.includes('@')) {
+            issues.push({
+              message: 'Enter a valid contact email address',
+              path: ['contacts', index, 'email']
+            })
+          }
+        })
 
         return issues.length > 0 ? { issues } : { value: values }
       }
@@ -161,5 +174,10 @@ export class MediumForm {
       this.message.set(`Ready to log in as ${values.email}`)
     })
     if (result.status === 'invalid') this.message.set('')
+  }
+
+  async submit(event: Event): Promise<void> {
+    event.preventDefault()
+    await this.login()
   }
 }

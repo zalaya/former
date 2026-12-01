@@ -6,6 +6,9 @@ export default mergeConfig(
   sharedConfig,
   defineConfig({
     root: resolve(import.meta.dirname),
-    test: { include: ['tests/**/*.test.ts'] }
+    test: {
+      include: ['tests/**/*.test.{ts,tsx}'],
+      environment: 'jsdom'
+    }
   })
 )

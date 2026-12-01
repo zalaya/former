@@ -85,7 +85,7 @@ export function createForm<Fields extends FieldsDefinition, Output = FormValues<
     }
 
     const length = state.getArrayValues(name).length
-    identities.length = length
+    if (identities.length > length) identities.length = length
     while (identities.length < length) {
       identities.push(`${name}:${++nextArrayIdentity}`)
     }

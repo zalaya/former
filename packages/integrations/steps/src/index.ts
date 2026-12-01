@@ -51,6 +51,14 @@ export function createStepForm<Fields extends FieldsDefinition, Output>(
     }
   }
 
+  const preparedSteps = Object.freeze(
+    steps.map((step) =>
+      Object.freeze({
+        id: step.id,
+        fields: Object.freeze([...step.fields])
+      })
+    )
+  )
   let index = 0
   let revision = 0
   let cachedState: StepFormState<FormValues<Fields>> | undefined
@@ -58,14 +66,14 @@ export function createStepForm<Fields extends FieldsDefinition, Output>(
 
   function getState(): StepFormState<FormValues<Fields>> {
     if (cachedState?.index === index) return cachedState
-    const step = steps[index]
+    const step = preparedSteps[index]
     if (!step) throw new Error(`Unknown step index: ${index}`)
 
     const state = Object.freeze({
       index,
       step,
       isFirst: index === 0,
-      isLast: index === steps.length - 1
+      isLast: index === preparedSteps.length - 1
     })
     cachedState = state
     return state
@@ -96,15 +104,16 @@ export function createStepForm<Fields extends FieldsDefinition, Output>(
     const result = await form.validate()
     if (currentRevision !== revision || result.status === 'stale') return { status: 'stale' }
 
-    const { fieldErrors } = form.getState().validation
-    const { fieldErrors: serverFieldErrors } = form.getState().serverErrors
+    const snapshot = form.getState()
     const hasStepErrors = currentStep.step.fields.some(
       (field) =>
-        (fieldErrors[field]?.length ?? 0) > 0 || (serverFieldErrors[field]?.length ?? 0) > 0
+        (snapshot.validation.fieldErrors[field]?.length ?? 0) > 0 ||
+        (snapshot.serverErrors.fieldErrors[field]?.length ?? 0) > 0
     )
-    const hasFormErrors = form.getState().validation.formErrors.length > 0
+    const hasFormErrors =
+      snapshot.validation.formErrors.length > 0 || snapshot.serverErrors.formErrors.length > 0
 
-    if (result.status === 'invalid' && (hasStepErrors || hasFormErrors)) {
+    if (hasStepErrors || hasFormErrors) {
       for (const field of currentStep.step.fields) form.touch(field)
       return { status: 'invalid', index }
     }
@@ -126,10 +135,25 @@ export function createStepForm<Fields extends FieldsDefinition, Output>(
 
   function reset(): void {
     revision++
-    form.reset()
     index = 0
     cachedState = undefined
-    notify()
+    const errors: unknown[] = []
+
+    try {
+      form.reset()
+    } catch (error) {
+      errors.push(error)
+    }
+
+    try {
+      notify()
+    } catch (error) {
+      errors.push(error)
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Step form reset failed')
+    }
   }
 
   return {

@@ -123,6 +123,10 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function updateSnapshot(): void {
+    const fieldNames = new Set(getFieldPathValues(values).map(([name]) => name))
+    touched = Object.fromEntries(
+      Object.entries(touched).filter(([name, isTouched]) => isTouched && fieldNames.has(name))
+    ) as Partial<Record<Name, boolean>>
     dirty = getFieldPathValues(values).some(
       ([name]) => !Object.is(getPathValue(values, name), getPathValue(baseValues, name))
     )
@@ -177,7 +181,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
     if (!changed) return false
 
     values = entries.reduce(
-      (nextValues, [name, value]) => setPathValue(nextValues, name, value),
+      (nextValues, [name, value]) => setPathValue(nextValues, name, copyValue(value)),
       values
     )
     updateSnapshot()
@@ -226,7 +230,7 @@ export function createFormStore<Fields extends FieldsDefinition>(
   }
 
   function touchAll(): boolean {
-    const names = Object.keys(fields) as Name[]
+    const names = getFieldPathValues(values).map(([name]) => name as Name)
     if (names.every((name) => touched[name])) return false
 
     touched = Object.fromEntries(names.map((name) => [name, true])) as Partial<

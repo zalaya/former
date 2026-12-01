@@ -26,6 +26,15 @@ const form = useForm(
         issues.push({ message: 'Use at least 8 characters', path: [{ key: 'password' }] })
       }
 
+      values.contacts.forEach((contact, index) => {
+        if (!contact.email.includes('@')) {
+          issues.push({
+            message: 'Enter a valid contact email address',
+            path: ['contacts', index, 'email']
+          })
+        }
+      })
+
       return issues.length > 0 ? { issues } : { value: values }
     }
   })
@@ -59,6 +68,7 @@ async function login() {
 <template>
   <section>
     <h2>Medium</h2>
+    <form novalidate @submit.prevent="login">
     <Field :form="form" name="email" v-slot="{ field, state, inputProps, labelProps, descriptionProps, error, errorProps }">
       <label v-bind="labelProps">Email</label>
       <input type="email" v-bind="inputProps" />
@@ -80,6 +90,9 @@ async function login() {
         <input type="email" v-bind="inputProps" />
         <p v-if="error" v-bind="errorProps">{{ error }}</p>
       </Field>
+      <button type="button" :disabled="item.index === 0" @click="contacts.move(item.id, item.index - 1)">
+        Move up
+      </button>
       <button type="button" @click="contacts.remove(item.id)">Remove contact</button>
     </div>
     <button type="button" @click="contacts.append()">Add contact</button>
@@ -91,12 +104,13 @@ async function login() {
       </template>
     </Field>
     <p v-for="error in state.serverErrors.formErrors" :key="error" role="alert">{{ error }}</p>
-    <button type="button" :disabled="state.submission.status === 'submitting'" @click="login">
+    <button type="submit" :disabled="state.submission.status === 'submitting'">
       {{ state.submission.status === 'submitting' ? 'Signing in…' : 'Log in' }}
     </button>
     <button type="button" @click="loadExample">
       {{ state.initialization.status === 'loading' ? 'Loading…' : 'Load example values' }}
     </button>
     <p>{{ message }}</p>
+    </form>
   </section>
 </template>

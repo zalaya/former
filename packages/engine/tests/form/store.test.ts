@@ -275,6 +275,24 @@ describe('form state', () => {
     expect(form.getState().serverErrors.fieldErrors['profile.email']).toBeUndefined()
   })
 
+  it('supports typed field paths through groups and arrays', async () => {
+    const form = createForm({
+      fields: {
+        profile: {
+          fields: {
+            contacts: { array: { email: { initialValue: '' } } }
+          }
+        }
+      }
+    })
+    const contacts = form.array('profile.contacts')
+    await contacts.append({ email: 'ada@example.com' })
+
+    expectTypeOf(form.getValue('profile.contacts[0].email')).toEqualTypeOf<string>()
+    expectTypeOf(form.field('profile.contacts[0].email').state.value).toEqualTypeOf<string>()
+    expect(form.getValue('profile.contacts[0].email')).toBe('ada@example.com')
+  })
+
   it('keeps array item identity, touched state, and errors when items move', async () => {
     const form = createForm({
       fields: {
@@ -328,6 +346,64 @@ describe('form state', () => {
     expect(form.getValues().contacts).toEqual([{ name: 'Lin', email: 'lin@example.com' }])
     expect(form.getState().validation.fieldErrors).toEqual({})
     expect(form.getState().serverErrors.fieldErrors).toEqual({})
+  })
+
+  it('initializes array identities and exposes errors after invalid submission', async () => {
+    const form = createForm({
+      fields: { contacts: { array: { email: { initialValue: '' } } } },
+      validation(values) {
+        const issues = values.contacts.flatMap((contact, index) =>
+          contact.email ? [] : [{ message: 'Enter an email', path: ['contacts', index, 'email'] }]
+        )
+        return issues.length > 0 ? { issues } : { value: values }
+      }
+    })
+    const contacts = form.array('contacts')
+
+    await form.initialize(async () => ({
+      contacts: [{ email: '' }, { email: 'ada@example.com' }]
+    }))
+
+    const [first, second] = contacts.items
+    if (!first || !second) throw new Error('Expected loaded array items')
+    expect(first.id).not.toBe(second.id)
+
+    await contacts.move(first.id, 1)
+    await expect(form.submit(() => undefined)).resolves.toMatchObject({ status: 'invalid' })
+    expect(form.field('contacts[1].email').state.showError).toBe(true)
+    expect(form.field('contacts[0].email').state.showError).toBe(false)
+
+    await contacts.remove(first.id)
+    expect(contacts.items).toHaveLength(1)
+    const remaining = contacts.items[0]
+    if (!remaining) throw new Error('Expected the remaining contact item')
+    await contacts.remove(remaining.id)
+    await contacts.append()
+    expect(form.field('contacts[0].email').state.touched).toBe(false)
+
+    form.reset()
+    expect(form.getValues().contacts).toEqual([{ email: '' }, { email: 'ada@example.com' }])
+    expect(contacts.items).toHaveLength(2)
+    expect(contacts.items.every(({ id }) => id.length > 0)).toBe(true)
+  })
+
+  it('copies arrays supplied through setValues before storing them', () => {
+    const form = createForm({
+      fields: { contacts: { array: { email: { initialValue: '' } } } }
+    })
+    const rows = [{ email: 'ada@example.com' }]
+    form.setValues({ contacts: rows })
+    const snapshot = form.getState()
+
+    const first = rows[0]
+    if (!first) throw new Error('Expected the first contact')
+    first.email = 'mutated@example.com'
+    rows.push({ email: 'grace@example.com' })
+
+    expect(form.getValue('contacts[0].email')).toBe('ada@example.com')
+    expect(form.getState()).toBe(snapshot)
+    expect(form.getValues().contacts).toEqual([{ email: 'ada@example.com' }])
+    expect(form.array('contacts').items).toHaveLength(1)
   })
 
   it('keeps server errors separate and clears them after any value change', async () => {

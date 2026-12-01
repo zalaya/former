@@ -143,15 +143,15 @@ describe('useForm', () => {
             h('label', labelProps, 'Email'),
             h(StyledInput, {
               modelValue: state.value,
-              id: inputProps.value.id,
-              name: inputProps.value.name,
-              'aria-invalid': inputProps.value['aria-invalid'],
-              'aria-describedby': inputProps.value['aria-describedby'],
-              onBlur: inputProps.value.onBlur,
+              id: inputProps.id,
+              name: inputProps.name,
+              'aria-invalid': inputProps['aria-invalid'],
+              'aria-describedby': inputProps['aria-describedby'],
+              onBlur: inputProps.onBlur,
               'onUpdate:modelValue': (value: string) => field.setValue(value)
             }),
             descriptionProps && h('span', descriptionProps, 'Used for sign in'),
-            error.value && h('span', errorProps, error.value)
+            error && h('span', errorProps, error)
           ])
       }
     })
@@ -164,6 +164,46 @@ describe('useForm', () => {
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Enter a valid email')
     expect(input.attributes('aria-invalid')).toBe('true')
+    wrapper.unmount()
+    scope.stop()
+  })
+
+  it('updates the binding path when a keyed array row moves', async () => {
+    const scope = effectScope()
+    const form = scope.run(() =>
+      useForm({
+        fields: { contacts: { array: { email: { initialValue: '' } } } }
+      })
+    )
+    if (!form) throw new Error('Expected an active Vue effect scope')
+    const contacts = form.array('contacts')
+    await contacts.append({ email: 'first@example.com' })
+    await contacts.append({ email: 'second@example.com' })
+    const firstId = contacts.items[0]?.id
+    if (!firstId) throw new Error('Expected the first contact item')
+
+    const wrapper = mount(Field, {
+      props: { form, name: 'contacts[0].email' },
+      slots: {
+        default: ({ inputProps }) =>
+          h('input', {
+            id: inputProps.id,
+            name: inputProps.name,
+            value: inputProps.value,
+            onInput: inputProps.onInput
+          })
+      }
+    })
+
+    expect(wrapper.get('input').attributes('id')).toBe('former-contacts[0].email')
+    await contacts.move(firstId, 1)
+    await wrapper.setProps({ name: 'contacts[1].email' })
+    expect(wrapper.get('input').attributes('id')).toBe('former-contacts[1].email')
+
+    await wrapper.get('input').setValue('moved@example.com')
+    expect(form.getValue('contacts[1].email')).toBe('moved@example.com')
+    expect(form.getValue('contacts[0].email')).toBe('second@example.com')
+
     wrapper.unmount()
     scope.stop()
   })

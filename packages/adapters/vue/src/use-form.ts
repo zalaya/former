@@ -15,10 +15,12 @@ import type { ComputedRef, PropType, ShallowRef } from 'vue'
 import {
   computed,
   defineComponent,
+  effectScope,
   getCurrentScope,
   onScopeDispose,
   shallowReadonly,
-  shallowRef
+  shallowRef,
+  watch
 } from 'vue'
 
 export type VueFormInstance<
@@ -51,19 +53,28 @@ export interface VueFieldBinding<Value, Output> {
   readonly state: ComputedRef<FieldControllerState<Value>>
   readonly id: string
   readonly error: ComputedRef<string | undefined>
-  readonly inputProps: ComputedRef<{
-    readonly id: string
-    readonly name: string
-    readonly value: string | number | undefined
-    readonly checked: boolean | undefined
-    readonly 'aria-invalid': boolean | undefined
-    readonly 'aria-describedby': string | undefined
-    readonly onInput: (event: unknown) => Promise<ValidationOutcome<Output> | undefined>
-    readonly onBlur: () => Promise<ValidationOutcome<Output> | undefined>
-  }>
+  readonly inputProps: ComputedRef<VueFieldInputProps<Output>>
   readonly labelProps: { readonly for: string }
   readonly descriptionProps: { readonly id: string } | undefined
   readonly errorProps: { readonly id: string; readonly role: 'alert' }
+}
+
+export interface VueFieldInputProps<Output> {
+  readonly id: string
+  readonly name: string
+  readonly value: string | number | undefined
+  readonly checked: boolean | undefined
+  readonly 'aria-invalid': boolean | undefined
+  readonly 'aria-describedby': string | undefined
+  readonly onInput: (event: unknown) => Promise<ValidationOutcome<Output> | undefined>
+  readonly onBlur: () => Promise<ValidationOutcome<Output> | undefined>
+}
+
+export interface VueFieldSlotProps<Value, Output>
+  extends Omit<VueFieldBinding<Value, Output>, 'state' | 'error' | 'inputProps'> {
+  readonly state: FieldControllerState<Value>
+  readonly error: string | undefined
+  readonly inputProps: VueFieldInputProps<Output>
 }
 
 export function useField<
@@ -138,19 +149,52 @@ export const Field = defineComponent({
   name: 'FormerField',
   props: {
     form: {
-      type: Object as PropType<VueFormInstance<any, any>>,
+      type: Object as PropType<object>,
       required: true
     },
     name: { type: String, required: true },
     id: { type: String, required: false }
   },
   setup(props, { slots }) {
-    const binding = useField(
-      props.form as VueFormInstance<any, any>,
-      props.name as never,
-      props.id ? { id: props.id } : {}
-    ) as VueFieldBinding<any, any>
+    let bindingScope = effectScope()
+    let binding = bindingScope.run(() =>
+      useField(
+        props.form as unknown as VueFormInstance<never, never>,
+        props.name as never,
+        props.id ? { id: props.id } : {}
+      )
+    ) as VueFieldBinding<unknown, unknown>
 
-    return () => slots.default?.(binding)
+    watch(
+      () => [props.form, props.name, props.id],
+      () => {
+        bindingScope.stop()
+        bindingScope = effectScope()
+        binding = bindingScope.run(() =>
+          useField(
+            props.form as unknown as VueFormInstance<never, never>,
+            props.name as never,
+            props.id ? { id: props.id } : {}
+          )
+        ) as VueFieldBinding<unknown, unknown>
+      }
+    )
+
+    onScopeDispose(() => bindingScope.stop())
+
+    return () => {
+      const slotProps: VueFieldSlotProps<unknown, unknown> = {
+        field: binding.field,
+        state: binding.state.value,
+        id: binding.id,
+        error: binding.error.value,
+        inputProps: binding.inputProps.value,
+        labelProps: binding.labelProps,
+        descriptionProps: binding.descriptionProps,
+        errorProps: binding.errorProps
+      }
+
+      return slots.default?.(slotProps)
+    }
   }
 })

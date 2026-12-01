@@ -114,49 +114,48 @@ export type FieldArrayAtPath<
       : never
     : never
 
-export type PathValue<
-  Values,
-  Path extends string
-> = Path extends `${infer Head}[${number}].${infer Tail}`
-  ? Head extends keyof Values
-    ? Values[Head] extends readonly (infer Item)[]
-      ? PathValue<Item, Tail>
+export type PathValue<Values, Path extends string> = Path extends `${infer Head}.${infer Tail}`
+  ? Head extends `${infer ArrayName}[${number}]`
+    ? ArrayName extends keyof Values
+      ? Values[ArrayName] extends readonly (infer Item)[]
+        ? PathValue<Item, Tail>
+        : never
       : never
-    : never
-  : Path extends `${infer Head}[${number}]`
+    : Head extends keyof Values
+      ? PathValue<Values[Head], Tail>
+      : never
+  : Path extends `${infer Head}[${number}]${infer Tail}`
     ? Head extends keyof Values
       ? Values[Head] extends readonly (infer Item)[]
-        ? Item
+        ? Tail extends ''
+          ? Item
+          : never
         : never
       : never
-    : Path extends `${infer Head}.${infer Tail}`
-      ? Head extends keyof Values
-        ? PathValue<Values[Head], Tail>
-        : never
-      : Path extends keyof Values
-        ? Values[Path]
-        : never
+    : Path extends keyof Values
+      ? Values[Path]
+      : never
 
 export type FieldAtPath<
   Fields extends FieldsDefinition,
   Path extends string
-> = Path extends `${infer Head}[${number}].${infer Tail}`
-  ? Head extends keyof Fields
-    ? Fields[Head] extends FieldArray<infer Children>
-      ? FieldAtPath<Children, Tail>
+> = Path extends `${infer Head}.${infer Tail}`
+  ? Head extends `${infer ArrayName}[${number}]`
+    ? ArrayName extends keyof Fields
+      ? Fields[ArrayName] extends FieldArray<infer Children>
+        ? FieldAtPath<Children, Tail>
+        : never
       : never
-    : never
-  : Path extends `${infer Head}.${infer Tail}`
-    ? Head extends keyof Fields
+    : Head extends keyof Fields
       ? Fields[Head] extends FieldGroup<infer Children>
         ? FieldAtPath<Children, Tail>
         : never
       : never
-    : Path extends keyof Fields
-      ? Fields[Path] extends FieldDefinition
-        ? Fields[Path]
-        : never
+  : Path extends keyof Fields
+    ? Fields[Path] extends FieldDefinition
+      ? Fields[Path]
       : never
+    : never
 
 export type FieldVisibility<Fields extends FieldsDefinition> = Partial<
   Record<FieldPath<FormValues<Fields>>, (values: Readonly<FormValues<Fields>>) => boolean>

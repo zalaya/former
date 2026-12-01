@@ -3,3 +3,5 @@ build/
 dist/
 .angular/
 out-tsc/
+playwright-report/
+test-results/
